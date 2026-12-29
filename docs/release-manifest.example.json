@@ -1,0 +1,29 @@
+{
+  "_comment": "EXAMPLE SHAPE ONLY — not a real build. Copy, fill with owner-approved public asset URLs + real SHA-256 checksums, then set SZM_RELEASE_MANIFEST_PATH to the file. Keep stable and preview separate.",
+  "stable": {
+    "version": "0.0.0-example",
+    "channel": "stable",
+    "date": "2026-01-01",
+    "assets": [
+      {
+        "os": "windows",
+        "arch": "x64",
+        "label": "Windows · x64",
+        "url": "https://example.invalid/szm-forge-setup.exe",
+        "sizeBytes": 0,
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "minRequirements": "Windows 10 22H2 or later, 64-bit"
+      }
+    ],
+    "requirements": "Example requirements text.",
+    "install": ["Download the build for your platform.", "Verify the SHA-256 checksum.", "Run the installer and follow the prompts."],
+    "uninstall": ["Remove SZM Forge from your operating system's app settings."],
+    "notes": {
+      "version": "0.0.0-example",
+      "channel": "stable",
+      "date": "2026-01-01",
+      "notes": ["Example release note."],
+      "knownIssues": ["Example known issue."]
+    }
+  }
+}

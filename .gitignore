@@ -8,3 +8,9 @@ coverage/
 .DS_Store
 .vercel/
 .wrangler/
+
+data/
+*.db
+*.db-wal
+*.db-shm
+outbox.jsonl
