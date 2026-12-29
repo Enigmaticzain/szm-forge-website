@@ -305,6 +305,10 @@ export function GearboxScene({ progress, label }: { progress: number; label: str
       const h = host.clientHeight || 1;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      // Shift the projection centre (not the camera) so the assembly stays
+      // clear of the headline at every depth: right on landscape, lower on portrait.
+      if (w >= h) camera.setViewOffset(w, h, -w * 0.24, 0, w, h);
+      else camera.setViewOffset(w, h, 0, -h * 0.13, w, h);
       camera.updateProjectionMatrix();
       draw(progressRef.current);
     };
@@ -345,11 +349,11 @@ export function GearboxScene({ progress, label }: { progress: number; label: str
       // Camera choreography: wide exploded → three-quarter → macro into the mesh
       const c1 = ease(seg(p, 0, 0.55));
       const c2 = ease(seg(p, 0.6, 1));
-      // Landscape: push the subject right of the headline; portrait: centre it lower.
+      // Framing offset lives in the projection (see resize); only distance varies here.
       const wide = camera.aspect >= 1;
-      const offX = wide ? -2.4 : 0;
-      const offY = wide ? 0 : 1.6;
-      const near = wide ? 1 : 1.35;
+      const offX = 0;
+      const offY = 0;
+      const near = wide ? 1.3 : 1.75;
       camPos.set(lerp(1.5, 0.8, c1) + offX, lerp(1.2, 0.6, c1) + offY, lerp(24, 17, c1) * near);
       camPos.x = lerp(camPos.x, 2.6 + offX, c2);
       camPos.y = lerp(camPos.y, 3.4 + offY, c2);
