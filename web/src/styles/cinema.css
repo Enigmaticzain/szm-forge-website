@@ -398,13 +398,15 @@
 @media (max-width: 900px) {
   .header-rule { display: none; }
   .header-inner { justify-content: space-between; }
-  .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
-  .primary-nav {
+  /* Keep the menu and its toggle at the same breakpoint as the header. */
+  .site-header .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
+  .site-header .primary-nav {
     display: none; position: absolute; top: var(--hh); left: 0; right: 0;
+    max-height: var(--stage-h); overflow-y: auto;
     flex-direction: column; align-items: stretch; gap: 0;
     background: var(--graphite); border-bottom: 1px solid var(--amber); padding: 0.5rem 1rem 1rem;
   }
-  .primary-nav.is-open { display: flex; }
+  .site-header .primary-nav.is-open { display: flex; }
   .primary-nav .nav-link { padding: 1rem 0.25rem; font-size: 1.05rem; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ivory) 10%, transparent); }
   .nav-link.is-active::after { left: 0.25rem; right: auto; width: 2rem; }
   .nav-account { margin: 0.6rem 0 0; border: 1px solid color-mix(in srgb, var(--ivory) 35%, transparent); text-align: center !important; }
@@ -451,3 +453,8 @@
   .cx-callout, .cx-steps li, .cx-sentences li, .cx-stages li, .cx-c5-layer, .cx-lane { transition: none; }
   .cx-frame { will-change: auto; }
 }
+
+/* ---------- docs walkthrough breadcrumb ---------- */
+.walk-crumb { display: flex; flex-wrap: wrap; gap: 0.6rem; padding: 1rem clamp(1.25rem, 5vw, 4.5rem); font-family: var(--mono); font-size: 0.76rem; letter-spacing: 0.06em; color: var(--steel); background: var(--graphite); border-bottom: 1px solid color-mix(in srgb, var(--ivory) 12%, transparent); }
+.walk-crumb a { color: var(--amber); text-decoration: none; }
+.walk-crumb a:hover { text-decoration: underline; }

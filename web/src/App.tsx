@@ -6,9 +6,14 @@ import { PageHeader, ProtectedRoute } from './components/ui';
 import { HomePage } from './pages/HomePage';
 import { ProductPage } from './pages/ProductPage';
 import { DownloadPage } from './pages/DownloadPage';
+import { FeaturesPage } from './pages/FeaturesPage';
+import { ZeroPage } from './pages/ZeroPage';
+import { AboutPage } from './pages/AboutPage';
+import { ReleasesPage } from './pages/ReleasesPage';
 import { PricingPage } from './pages/PricingPage';
 import { HelpPage } from './pages/HelpPage';
 import { GuidePage } from './pages/GuidePage';
+import { WalkthroughPage } from './pages/WalkthroughPage';
 import { SupportPage } from './pages/SupportPage';
 import { EarlyAccessPage } from './pages/EarlyAccessPage';
 import { SignInPage } from './pages/SignInPage';
@@ -60,9 +65,14 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/product" element={<ProductPage />} />
+          <Route path="/features" element={<FeaturesPage />} />
+          <Route path="/zero" element={<ZeroPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/releases" element={<ReleasesPage />} />
           <Route path="/download" element={<DownloadPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/help/walkthrough" element={<WalkthroughPage />} />
           <Route path="/help/:slug" element={<GuidePage />} />
           <Route path="/support" element={<SupportPage />} />
           <Route path="/early-access" element={<EarlyAccessPage />} />

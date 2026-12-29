@@ -1,93 +1,80 @@
 import { Link } from 'react-router-dom';
-import { PageHeader, StatusChip } from '../components/ui';
+import { Mark, SectionHead } from '../components/pg';
 
-const CAPABILITIES: { name: string; status: 'available' | 'experimental' | 'planned'; detail: string }[] = [
-  {
-    name: 'Local design workspace',
-    status: 'available',
-    detail: 'Your projects live on your own workstation. The website never uploads or hosts your designs.',
-  },
-  {
-    name: 'Illustrative parameter playground',
-    status: 'experimental',
-    detail: 'Teaching examples like the bolt-pitch calculation in the help guides. Illustrative arithmetic only — no strength or fatigue predictions.',
-  },
-  {
-    name: 'Parametric part libraries',
-    status: 'experimental',
-    detail: 'Reusable part definitions are in active development and may change between builds.',
-  },
-  {
-    name: 'Shared team workspaces and review',
-    status: 'planned',
-    detail: 'Planned, not yet built. We will label it available only when it ships.',
-  },
-  {
-    name: 'Cloud sync',
-    status: 'planned',
-    detail: 'Not part of the prototype today. SZM Forge is local-first by design.',
-  },
+const LOOP = [
+  { name: 'Design', body: 'Define a part by its parameters — pitch, diameter, length.' },
+  { name: 'Assemble', body: 'Place it against the parts it must meet.' },
+  { name: 'Change one value', body: 'Adjust a single parameter and watch it carry through.' },
+  { name: 'See the consequence', body: 'Mismatches surface where parts meet, before anything is made.' },
 ];
 
 export function ProductPage() {
   return (
-    <div className="container">
-      <PageHeader
-        eyebrow="Product"
-        title="Design locally. Change one part. See what happens."
-        intro="SZM Forge is an active engineering prototype. This page separates what works today from what is experimental or planned — no invented benchmarks, audiences or certifications."
-      />
+    <div className="pg">
+      <div className="pg-wrap">
+        <section className="pg-hero" aria-labelledby="product-title">
+          <div className="pg-hero-copy">
+            <Mark no="01">SZM Forge</Mark>
+            <h1 id="product-title" className="cx-display">
+              Change one part. See what happens.
+            </h1>
+            <p className="cx-lede">
+              SZM Forge brings design, assembly, simulation and intelligent assistance into one local workspace. It is an
+              active engineering prototype that runs on ZERO, free during the public preview.
+            </p>
+            <div className="cx-actions">
+              <Link to="/download" className="cx-btn cx-btn-amber">
+                Get ZERO
+              </Link>
+              <Link to="/features" className="cx-btn cx-btn-line">
+                See every feature
+              </Link>
+            </div>
+          </div>
+          <figure className="pg-hero-art pg-figure">
+            <img src="/images/machine-wide.png" alt="Technical line drawing of an assembled machine" width={1400} height={900} />
+          </figure>
+        </section>
 
-      <section className="section" aria-labelledby="capabilities-title">
-        <h2 id="capabilities-title">Capability status</h2>
-        <div className="table-wrap">
-          <table className="data-table">
-            <caption className="sr-only">SZM Forge capabilities and their current status</caption>
-            <thead>
-              <tr>
-                <th scope="col">Capability</th>
-                <th scope="col">Status</th>
-                <th scope="col">What to expect</th>
-              </tr>
-            </thead>
-            <tbody>
-              {CAPABILITIES.map((c) => (
-                <tr key={c.name}>
-                  <th scope="row">{c.name}</th>
-                  <td>
-                    <StatusChip status={c.status} />
-                  </td>
-                  <td>{c.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+        <section className="pg-section" aria-labelledby="product-loop">
+          <SectionHead id="product-loop" mark="The working loop" no="02" title="One question, asked continuously.">
+            Every tool in SZM Forge serves the same loop.
+          </SectionHead>
+          <ol className="pg-rows">
+            {LOOP.map((s, i) => (
+              <li key={s.name} className="pg-row">
+                <div className="pg-row-key">
+                  <span className="pg-row-no">{String(i + 1).padStart(2, '0')}</span>
+                  <h3 className="pg-h3">{s.name}</h3>
+                </div>
+                <p className="pg-body">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-      <section className="section card" aria-labelledby="channels-title">
-        <h2 id="channels-title">Stable and preview channels</h2>
-        <p>
-          <strong>Stable</strong> builds are approved public releases with published checksums and
-          release notes. <strong>Preview</strong> builds are kept separate and clearly labelled —
-          they may contain unfinished features and known issues listed with each build.
-        </p>
-        <p>
-          <Link to="/download">See current builds →</Link>
-        </p>
-      </section>
-
-      <section className="section card" aria-labelledby="local-title">
-        <h2 id="local-title">Private by architecture</h2>
-        <p>
-          The desktop app runs on your workstation. This website provides downloads, your account
-          and billing — it never receives your designs, and the solver service is never exposed to
-          the internet by this site.
-        </p>
-        <p>
-          <Link to="/help">Read the help guides →</Link>
-        </p>
-      </section>
+        <section className="pg-section" aria-labelledby="product-facts">
+          <SectionHead id="product-facts" mark="How it is built" no="03" title="Local by architecture." />
+          <div className="pg-cols" data-n="3">
+            <div className="pg-col">
+              <h3 className="pg-h3">Private</h3>
+              <p className="pg-body">The desktop app runs on your workstation. This website never receives your designs.</p>
+            </div>
+            <div className="pg-col">
+              <h3 className="pg-h3">Two channels</h3>
+              <p className="pg-body">
+                Stable builds are approved releases with checksums. Preview builds are labelled and list known issues.
+              </p>
+              <Link to="/releases" className="cx-link">Release history</Link>
+            </div>
+            <div className="pg-col">
+              <h3 className="pg-h3">Runs on ZERO</h3>
+              <p className="pg-body">ZERO, the SZM operating system in development, will run the latest verified build.</p>
+              <Link to="/zero" className="cx-link">Meet ZERO</Link>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

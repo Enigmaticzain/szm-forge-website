@@ -6,10 +6,18 @@ import '../styles/cinema.css';
 
 const PRIMARY = [
   { label: 'Product', href: '/product' },
+  { label: 'ZERO', href: '/zero' },
   { label: 'Downloads', href: '/download' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'Documentation', href: '/help' },
   { label: 'Support', href: '/support' },
+] as const;
+
+const MORE = [
+  { label: 'Features', href: '/features' },
+  { label: 'Release history', href: '/releases' },
+  { label: 'About SZM', href: '/about' },
+  { label: 'Early access', href: '/early-access' },
 ] as const;
 
 function Logo() {
@@ -91,14 +99,11 @@ export function Layout({ children }: { children: ReactNode }) {
             <nav aria-label="Footer">
               <p className="footer-heading">Explore</p>
               <ul className="footer-links">
-                {PRIMARY.map((item) => (
+                {[...PRIMARY, ...MORE].map((item) => (
                   <li key={item.href}>
                     <Link to={item.href}>{item.label}</Link>
                   </li>
                 ))}
-                <li>
-                  <Link to="/early-access">Early access</Link>
-                </li>
               </ul>
             </nav>
             <nav aria-label="Account links">
