@@ -1,20 +1,20 @@
 # SZM Forge website — continuation notes
 
 ## Completed
-- Homepage cinematic chapters, Explore sections, closing section and footer.
-- Pen-plotter lessons moved into documentation (`/help/walkthrough`).
-- Gearbox 3D framing: projection `setViewOffset` pushes the assembly right of the headline on wide screens; portrait keeps it centred under the copy.
-- Shared inner-page system: `web/src/styles/pages.css` + `web/src/components/pg.tsx` (Mark, Status, SectionHead).
-- New pages: `/zero` (ZERO — An OS by SZM, interactive layer stack, disabled download until a verified build exists), `/features` (status-labelled ledger), `/about`, `/releases` (reads the live release catalog).
-- Pricing rewritten: free public preview stated plainly; future plans come from the API, are labelled "Planned" and have no prices.
-- Product page refreshed into the same system. ZERO is in the main nav; Features, Release history and About are in the footer.
+- Integrated all v0 development (`de03de08`, `12f28968`, `809f0f2a`) into `Enigmaticzain/szm-forge-website` on `integration/v0-latest-development`.
+- Cinematic six-chapter homepage (`Imagination`, `Design`, `Assembly`, `Simulation`, `Intelligence`, `Creation`) with scroll-driven transitions, 22 WebP assets, interactive Three.js planetary gearbox (`GearboxScene` with `setViewOffset` framing and black/steel/amber materials + cutaway faces), and `Explore` + closing sections.
+- Pen-plotter cinematic walkthrough preserved inside documentation at `/help/walkthrough` and linked from `/help`.
+- Shared inner-page system (`web/src/components/pg.tsx`, `web/src/styles/pages.css`) applied to `/zero`, `/features`, `/about`, `/releases`, `/product`, `/pricing`, and `/download`.
+- ZERO-only distribution messaging and disabled download state unified across homepage CTAs, `/zero`, `/download`, `/product`, `/features`, and `/pricing`.
+- Original Express backend, SQLite migrations, auth, support tickets, release manifest API, Stripe billing gates (`SZM_PAYMENTS_ENABLED=false`), and shared contracts preserved untouched.
 
-## Design decisions
-- Graphite / ivory / amber only. Archivo display type plus IBM Plex Mono labels. Hairline rules, no cards.
-- Status vocabulary: Available now (amber dot), Experimental (outline), Planned (dashed).
-- No invented prices, dates, customers, benchmarks or download links. ZERO benefits are described as goals, not guarantees.
+## Remaining discrepancies & known gaps
+- `/download` uses a static disabled ZERO button and does not yet query `/api/releases`; wire `/download` and `/zero` to the manifest once a ZERO OS image channel is defined.
+- `Support`, `Account`, `Help` (`/help`), `Guide`, `EarlyAccess`, and auth pages still use the earlier `ui.tsx` styling rather than `pg-*`.
+- Legacy `ForgeExperience.tsx` and `lib/platform.ts` remain intact to preserve existing tests and prior functionality.
 
-## Next steps
-1. Restyle the Download, Support, Account and Help pages to `pg-*` (they still use the older `ui.tsx` look).
-2. Add a ZERO download panel to `/download` once the release manifest has an OS channel.
-3. Run `npm run typecheck && npm run test && npm run build` from the root before any deploy. Nothing has been deployed.
+## Next development priorities
+1. Wire `/download` and `/zero` to `/api/releases` with a dedicated ZERO OS image schema and SHA-256 verification once a verified build exists.
+2. Migrate remaining portal pages (`Support`, `Account`, `Help`, `EarlyAccess`, auth screens) to the `pg-*` design system while keeping all backend contracts and WCAG accessibility intact.
+3. Add route/smoke tests covering `/`, `/zero`, `/features`, `/about`, `/releases`, `/download`, and `/help/walkthrough` (including `GearboxScene` WebGL fallback).
+4. Visually inspect desktop, tablet, and mobile layouts before merging or deploying.

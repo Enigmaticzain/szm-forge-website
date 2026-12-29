@@ -112,6 +112,24 @@
 .rl-meta { display: flex; flex-wrap: wrap; gap: 0.6rem 1.4rem; align-items: baseline; }
 .rl-version { font-family: var(--type); font-weight: 800; font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -0.03em; margin: 0; }
 
+/* ---------- downloads (ZERO) ---------- */
+.pg-hero--solo { min-height: auto; }
+.dl-facts {
+  margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
+  border-top: 1px solid color-mix(in srgb, var(--ivory) 22%, transparent);
+}
+.dl-facts > div {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.35rem 2rem;
+  padding: 1.25rem 0; border-bottom: 1px solid color-mix(in srgb, var(--ivory) 14%, transparent);
+}
+.dl-facts dd { margin: 0; font-family: var(--type); font-weight: 700; font-size: 1.15rem; color: var(--ivory); }
+@media (min-width: 760px) {
+  .dl-facts > div { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); align-items: baseline; }
+}
+.dl-more { margin-top: 2rem; }
+.dl-more a { color: var(--amber); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); }
+.dl-more a:hover { border-bottom-color: var(--amber); }
+
 @media (prefers-reduced-motion: reduce) {
   .zr-layer { transition: none; }
 }

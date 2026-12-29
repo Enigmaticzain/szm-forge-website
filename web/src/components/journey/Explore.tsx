@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { segment, useScrollProgress } from '../../hooks/useScrollProgress';
 import { IMG, Mark, Tag } from './parts';
@@ -67,7 +68,7 @@ export function ExploreApplications() {
             people actually make.
           </h2>
         </div>
-        <ul className="jx-apps-track" style={{ '--t': t } as React.CSSProperties}>
+        <ul className="jx-apps-track" style={{ '--t': t } as CSSProperties}>
           {FIELDS.map((f) => (
             <li key={f.name} className="jx-apps-card">
               <img src={IMG(f.img)} alt="" loading="lazy" decoding="async" />
