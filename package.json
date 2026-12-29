@@ -1,0 +1,29 @@
+{
+  "name": "szm-forge-website",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SZM Forge public website and customer portal (React + TypeScript + Vite, with an Express API).",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm run dev --workspace @szm-forge/server",
+    "dev:web": "npm run dev --workspace @szm-forge/web",
+    "build": "npm run build --workspace @szm-forge/shared && npm run build --workspace @szm-forge/server && npm run build --workspace @szm-forge/web",
+    "test": "npm run test --workspace @szm-forge/server && npm run test --workspace @szm-forge/web",
+    "typecheck": "npm run typecheck --workspace @szm-forge/shared && npm run typecheck --workspace @szm-forge/server && npm run typecheck --workspace @szm-forge/web",
+    "lint": "npm run lint --workspace @szm-forge/server && npm run lint --workspace @szm-forge/web",
+    "migrate": "npm run migrate --workspace @szm-forge/server",
+    "start": "npm run start --workspace @szm-forge/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
