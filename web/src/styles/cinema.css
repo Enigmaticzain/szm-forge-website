@@ -398,13 +398,15 @@
 @media (max-width: 900px) {
   .header-rule { display: none; }
   .header-inner { justify-content: space-between; }
-  .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
-  .primary-nav {
+  /* Keep the menu and its toggle at the same breakpoint as the header. */
+  .site-header .nav-toggle { display: inline-flex; align-items: center; justify-content: center; }
+  .site-header .primary-nav {
     display: none; position: absolute; top: var(--hh); left: 0; right: 0;
+    max-height: var(--stage-h); overflow-y: auto;
     flex-direction: column; align-items: stretch; gap: 0;
     background: var(--graphite); border-bottom: 1px solid var(--amber); padding: 0.5rem 1rem 1rem;
   }
-  .primary-nav.is-open { display: flex; }
+  .site-header .primary-nav.is-open { display: flex; }
   .primary-nav .nav-link { padding: 1rem 0.25rem; font-size: 1.05rem; text-align: left; border-bottom: 1px solid color-mix(in srgb, var(--ivory) 10%, transparent); }
   .nav-link.is-active::after { left: 0.25rem; right: auto; width: 2rem; }
   .nav-account { margin: 0.6rem 0 0; border: 1px solid color-mix(in srgb, var(--ivory) 35%, transparent); text-align: center !important; }
