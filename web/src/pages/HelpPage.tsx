@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HELP_GUIDES } from '@szm-forge/shared';
 import { formatDate } from '../lib/format';
+import { BoltExample } from '../components/BoltExample';
 import { EmptyState, PageHeader } from '../components/ui';
 
 export function HelpPage() {
@@ -58,6 +59,16 @@ export function HelpPage() {
           ))}
         </div>
       )}
+
+      <section className="section" aria-labelledby="bolt-lesson-title">
+        <h2 id="bolt-lesson-title">The same arithmetic, on paper</h2>
+        <p style={{ maxWidth: '68ch' }}>
+          The plotter&rsquo;s closing stroke is one worked example: pitch × turns = travel. The bolt
+          below is that arithmetic in its simplest form — change the pitch and the ideal travel
+          follows, while the fixed nut no longer matches. Illustrative only.
+        </p>
+        <BoltExample />
+      </section>
 
       <section className="section card" aria-labelledby="support-cta-title">
         <h2 id="support-cta-title">Need personal help?</h2>

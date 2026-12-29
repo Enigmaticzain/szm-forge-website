@@ -1,50 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import '../styles/forge.css';
+import { measure, mm, resultText, TARGET_MM, turnsLabel } from '../lib/travel';
 
 /**
- * SZM Forge — signature homepage experience.
+ * SZM Forge — signature homepage experience: the last 5.00 mm.
  *
- * A precision pen plotter draws the SZM monogram on warm drafting paper.
- * It stops exactly 1.00 mm short of closing the frame: the fitted screw
- * advances the pen 1.00 mm per turn and the programme calls for four turns,
- * while the final stroke needs 5.00 mm. The visitor can inspect the
- * assembly, discover the cause, and fit the matched 1.25 mm screw-and-nut
- * pair (or reprogramme five turns) to close the gap.
+ * A precision pen plotter (LM-01) draws the SZM monogram on warm drafting
+ * paper and stops with its nib 1.00 mm short of the corner. Three chapters
+ * carry six camera shots: the gap, the decision, the result. One pure
+ * calculation (`measure()` in lib/travel) feeds the scene, the readout, the
+ * inspector and the no-WebGL fallback, so a gap marker and a "corner closed"
+ * message can never coexist.
  *
- * Six cinematic stages are driven by scroll. The machine is the only
- * permanent presence: all technical information hides behind a single
- * "Inspect Assembly" action. Pen movement, bed travel and drawn ink are
- * one mechanically consistent chain — turns × pitch = travel, always.
+ * Layout reserves the text and camera regions independently (no copy floats
+ * over bright hardware). The two matched pairs are offered directly in the
+ * page — four turns constant — with replay driving the same stroke from the
+ * same origin. Scrolling moves the camera only; it never overwrites a
+ * manual choice. The plotter is an illustration of kinematics, nothing more.
  */
-
-type ViewMode = 'solid' | 'wireframe' | 'section';
-
-interface PartInfo {
-  name: string;
-  body: string;
-  spec: string | (() => string);
-}
-
-interface InspectState {
-  name: string;
-  body: string;
-  specHtml: string;
-}
-
-const STAGES = [
-  { until: 0.17, no: 'Stage 01 / 06', word: 'The unfinished drawing', desc: 'Almost everything is drawn. One millimetre before the corner, the plotter stops. <b>Can you close a one-millimetre gap?</b>' },
-  { until: 0.34, no: 'Stage 02 / 06', word: 'The mechanical cause', desc: 'The cause is in the drive. The fitted screw advances the pen <b>1.00 mm per turn</b> — the drawing needs 5.00 mm in four turns.' },
-  { until: 0.52, no: 'Stage 03 / 06', word: 'The exploded assembly', desc: 'Bed, beam, carriage, screw and nut — every part on its own axis. <b>Drag to orbit; click a part to inspect it.</b>' },
-  { until: 0.69, no: 'Stage 04 / 06', word: 'The measured movement', desc: 'Four turns, measured: <b>4.00 mm travelled, 1.00 mm still to go</b>. The gap is arithmetic, not mystery.' },
-  { until: 0.85, no: 'Stage 05 / 06', word: 'The design modification', desc: 'Fit the matched <b>1.25 mm screw-and-nut pair</b> so four turns travel 5.00 mm — or keep 1.00 mm and turn five times.' },
-  { until: 1.01, no: 'Stage 06 / 06', word: 'The completed machine', desc: 'The final stroke lands exactly on the corner. <b>One matched pair, one closed drawing</b> — the mark, finished.' },
-] as const;
-
-const STAGE_PS = [0, 0.18, 0.37, 0.55, 0.74, 0.92];
-const FINAL_MM = 5.0; // final closing stroke, in drawing millimetres
 
 /* Drawing space (mm). The last stroke is the closing segment of the frame. */
 const STROKES: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
@@ -61,6 +39,11 @@ const DRAW_W = 50;
 const DRAW_H = 33;
 const PAPER_W = 4.6;
 const PAPER_H = 3.036;
+/** One shared unit conversion: 50 mm of paper = 4.6 world units. The thread,
+ *  the nut advance and the nib all use it — 1 mm on paper is 1 mm of travel. */
+const UNIT_PER_MM = PAPER_W / DRAW_W;
+/** The pen is drawn to the sheet edge beyond this travel; the readout stays exact. */
+const SHEET_TRAVEL_LIMIT = DRAW_W - 0.4 - 42;
 
 function segLen(a: readonly [number, number], b: readonly [number, number]): number {
   return Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -89,15 +72,30 @@ function pointInStroke(stroke: ReadonlyArray<readonly [number, number]>, d: numb
   return { x: last[0], y: last[1] };
 }
 
-const CAM = [
-  { p: 0.0, pos: [3.1, 1.5, 3.4], tgt: [1.7, -0.7, -0.1] },
-  { p: 0.18, pos: [3.3, 1.3, 3.1], tgt: [1.6, 0.25, 0.3] },
-  { p: 0.37, pos: [5.6, 3.2, 6.6], tgt: [0, -0.2, 0] },
-  { p: 0.56, pos: [0.4, 5.0, 5.6], tgt: [0.6, -0.7, 0] },
-  { p: 0.74, pos: [4.4, 1.9, 4.8], tgt: [0.9, 0.15, 0.2] },
-  { p: 0.92, pos: [6.4, 3.0, 8.2], tgt: [0, -0.35, 0] },
-  { p: 1.0, pos: [6.1, 2.7, 8.4], tgt: [0, -0.35, 0] },
+/* Six camera shots inside three chapters. Shot 6a returns to the exact
+ * opening composition so the before/after can be compared in place. */
+type Pose = { pos: [number, number, number]; tgt: [number, number, number] };
+const SHOT_GAP: Pose = { pos: [3.1, 1.0, 2.7], tgt: [1.45, -0.6, 0.05] };
+const CAM_KEYS: Array<{ p: number; pose: Pose }> = [
+  { p: 0.0, pose: SHOT_GAP },
+  { p: 0.17, pose: { pos: [3.15, 1.05, 2.62], tgt: [1.45, -0.6, 0.05] } },
+  { p: 0.3, pose: { pos: [2.6, 1.5, 3.4], tgt: [0.4, 0.25, 0.35] } },
+  { p: 0.45, pose: { pos: [5.8, 3.4, 7.2], tgt: [0, -0.2, 0] } },
+  { p: 0.6, pose: { pos: [1.4, 6.0, 3.2], tgt: [1.2, -0.8, 0] } },
+  { p: 0.72, pose: { pos: [3.2, 1.8, 3.0], tgt: [1.2, 0.2, 0.4] } },
+  { p: 0.84, pose: SHOT_GAP },
+  { p: 1.0, pose: { pos: [6.6, 3.0, 8.4], tgt: [0, -0.35, 0] } },
 ];
+
+const CHAPTERS = [
+  { no: '01', word: 'The gap', p: 0.0 },
+  { no: '02', word: 'The decision', p: 0.34 },
+  { no: '03', word: 'The result', p: 0.86 },
+] as const;
+
+function chapterOf(p: number): number {
+  return p < 0.3 ? 0 : p < 0.78 ? 1 : 2;
+}
 
 function smooth(t: number): number {
   return t * t * (3 - 2 * t);
@@ -108,6 +106,20 @@ function prefersReducedMotion(): boolean {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+}
+
+type ViewMode = 'solid' | 'wireframe' | 'section';
+
+interface PartInfo {
+  name: string;
+  body: string;
+  spec: string | (() => string);
+}
+
+interface InspectState {
+  name: string;
+  body: string;
+  specHtml: string;
 }
 
 /* ---------- procedural textures ---------- */
@@ -121,8 +133,8 @@ function carbonTexture(): THREE.CanvasTexture {
     for (let x = 0; x < 128 / cell; x++) {
       const horiz = (x + y) % 2 === 0;
       const grad = horiz
-        ? g.createLinearGradient(x * cell, y * cell, x * cell, y * cell + cell)
-        : g.createLinearGradient(x * cell, y * cell, x * cell + cell, y * cell);
+        ? g.createLinearGradient(x * cell, y * cell, x * cell + cell, y * cell)
+        : g.createLinearGradient(x * cell, y * cell + cell, x * cell, y * cell);
       grad.addColorStop(0, '#17191c');
       grad.addColorStop(0.5, '#2b2f34');
       grad.addColorStop(1, '#141619');
@@ -167,6 +179,42 @@ function brushedTexture(): THREE.CanvasTexture {
   return t;
 }
 
+function knurlTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#7a7a7a';
+  g.fillRect(0, 0, 128, 128);
+  g.lineWidth = 3;
+  for (let i = -128; i < 256; i += 12) {
+    g.strokeStyle = 'rgba(40,40,40,0.55)';
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 128, 128); g.stroke();
+    g.strokeStyle = 'rgba(200,200,200,0.4)';
+    g.beginPath(); g.moveTo(i + 128, 0); g.lineTo(i, 128); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(10, 1);
+  return t;
+}
+
+function plateLabelTexture(text: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, 512, 128);
+  g.fillStyle = 'rgba(16,18,22,0.88)';
+  g.font = '600 62px "IBM Plex Mono", ui-monospace, monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 function blobShadowTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
@@ -197,7 +245,7 @@ class PaperSurface {
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
-    this.draw(FINAL_MM - 1); // opens stopped 1.00 mm short (4 turns × 1.00 mm)
+    this.draw(TARGET_MM - 1); // opens stopped 1.00 mm short (4 turns × 1.00 mm)
   }
 
   private makeBase(): HTMLCanvasElement {
@@ -209,13 +257,11 @@ class PaperSurface {
     const sy = 676 / DRAW_H;
     g.fillStyle = '#efe5cf';
     g.fillRect(0, 0, 1024, 676);
-    // fibre flecks
     for (let i = 0; i < 2600; i++) {
       g.fillStyle =
         Math.random() < 0.5 ? 'rgba(120,100,70,0.05)' : 'rgba(255,252,240,0.06)';
       g.fillRect(Math.random() * 1024, Math.random() * 676, 1.6, 1.6);
     }
-    // drafting grid, 5 mm
     g.strokeStyle = 'rgba(96,110,124,0.13)';
     g.lineWidth = 1;
     g.beginPath();
@@ -228,7 +274,6 @@ class PaperSurface {
       g.lineTo(1024, y * sy);
     }
     g.stroke();
-    // crop ticks
     g.strokeStyle = 'rgba(40,44,52,0.55)';
     g.lineWidth = 2;
     const tick = 14;
@@ -245,7 +290,6 @@ class PaperSurface {
       g.lineTo(x, y + dy * tick);
       g.stroke();
     });
-    // centre marks
     g.strokeStyle = 'rgba(60,90,140,0.35)';
     g.lineWidth = 1.2;
     g.beginPath();
@@ -257,7 +301,7 @@ class PaperSurface {
     // target corner: faint registration ring where the stroke must land
     const tx = 47 * sx;
     const ty = 27 * sy;
-    g.strokeStyle = 'rgba(180,105,20,0.65)';
+    g.strokeStyle = 'rgba(150,90,16,0.6)';
     g.setLineDash([5, 4]);
     g.beginPath();
     g.arc(tx, ty, 13, 0, Math.PI * 2);
@@ -290,7 +334,6 @@ class PaperSurface {
         return;
       }
       if (upto >= len && !isFinal) upto = len;
-      // walk this stroke to `upto` millimetres
       g.beginPath();
       let drawn = 0;
       let started = false;
@@ -311,7 +354,7 @@ class PaperSurface {
         drawn += take;
       }
       if (isFinal && upto > len && started) {
-        // overshoot: the pen carries straight past the corner
+        // overshoot: the pen carries straight past the corner (to the sheet edge)
         const last = stroke[stroke.length - 1];
         g.lineTo(Math.min(last[0] + (upto - len), DRAW_W - 0.4) * sx, last[1] * sy);
       }
@@ -322,6 +365,12 @@ class PaperSurface {
   }
 }
 
+/**
+ * Continuous helical thread ridge sunk into the shaft root, so it reads as a
+ * machined thread rather than a spring. Pitch is in world units at the true
+ * paper scale (pitchMm × UNIT_PER_MM): one turn of rotation advances the nut
+ * exactly one pitch, and the nib moves 1 mm on the sheet for 1 mm of travel.
+ */
 class HelixCurve extends THREE.Curve<THREE.Vector3> {
   constructor(
     private readonly x0: number,
@@ -339,45 +388,166 @@ class HelixCurve extends THREE.Curve<THREE.Vector3> {
   }
 }
 
-const DEFAULT_INSPECT: InspectState = {
-  name: 'The pen plotter',
-  body: 'A precision plotting machine, stopped one millimetre short of finishing its drawing. Click any component to inspect it — the screw, the nut and the pen are where the answer lives.',
-  specHtml: 'Fitted pair <b>1.00 mm</b> · programme <b>4 turns</b> · stroke needs <b>5.00 mm</b>',
-};
+/* ---------- no-WebGL still + equivalent calculator (SVG) ---------- */
 
-export function ForgeExperience() {
+const FB_S = 9.2;
+const fbX = (mmX: number) => 50 + mmX * FB_S;
+const fbY = (mmY: number) => 44 + mmY * FB_S;
+
+function strokePath(stroke: ReadonlyArray<readonly [number, number]>): string {
+  return stroke.map((p, i) => `${i === 0 ? 'M' : 'L'}${fbX(p[0]).toFixed(1)},${fbY(p[1]).toFixed(1)}`).join(' ');
+}
+
+function FallbackStill({
+  pitch,
+  turns,
+  replayId,
+}: {
+  pitch: number;
+  turns: number;
+  replayId: number;
+}) {
+  const reduced = prefersReducedMotion();
+  const m = measure(pitch, turns);
+  const [progress, setProgress] = useState(1);
+
+  useEffect(() => {
+    if (replayId === 0) return;
+    if (reduced) {
+      setProgress(1);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const q = Math.min((now - t0) / 1500, 1);
+      setProgress(q * q * (3 - 2 * q));
+      if (q < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [replayId, reduced]);
+
+  useEffect(() => {
+    // A new programme settles on its endpoint without an auto-loop.
+    setProgress(1);
+  }, [pitch, turns]);
+
+  const drawnMm = Math.min(m.travelMm * progress, SHEET_TRAVEL_LIMIT);
+  const penX = fbX(42 + drawnMm);
+  const cornerX = fbX(47);
+  const lineY = fbY(27);
+  const settled = progress >= 1;
+  const showDim = settled && Math.abs(m.signedGapMm) > 0.0001;
+  const dimFrom = m.signedGapMm > 0 ? penX : cornerX;
+  const dimTo = m.signedGapMm > 0 ? cornerX : penX;
+  const dimLabel = m.signedGapMm > 0 ? `${mm(m.signedGapMm)} short` : `${mm(-m.signedGapMm)} past`;
+  const finalPath = `M${fbX(42)},${lineY} L${penX.toFixed(1)},${lineY}`;
+
+  return (
+    <svg
+      className="fe-fallback-svg"
+      viewBox="0 0 560 392"
+      role="img"
+      aria-label={`Drawing of the plotter's final stroke. ${resultText(m, pitch, turns)}`}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <defs>
+        <pattern id="fe-grid" width={FB_S * 5} height={FB_S * 5} patternUnits="userSpaceOnUse">
+          <path d={`M${FB_S * 5} 0 L0 0 0 ${FB_S * 5}`} fill="none" stroke="rgba(96,110,124,0.18)" strokeWidth="1" />
+        </pattern>
+      </defs>
+      <rect x="20" y="14" width="520" height="340" fill="#efe5cf" stroke="#b3a37f" strokeWidth="1.5" />
+      <rect x="20" y="14" width="520" height="340" fill="url(#fe-grid)" />
+      {STROKES.slice(0, -1).map((s, i) => (
+        <path key={i} d={strokePath(s)} fill="none" stroke="#22252b" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+      {m.state === 'short' ? (
+        <line x1={penX} y1={lineY} x2={cornerX} y2={lineY} stroke="#8a4d00" strokeWidth="1.6" strokeDasharray="5 4" />
+      ) : null}
+      <path d={finalPath} fill="none" stroke="#22252b" strokeWidth="3" strokeLinecap="round" />
+      {m.state === 'closed' && settled ? (
+        <g>
+          <circle cx={cornerX} cy={lineY} r="11" fill="none" stroke="#22252b" strokeWidth="2" />
+          <path d={`M${cornerX - 5},${lineY} l4,4 l7,-8`} fill="none" stroke="#22252b" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      ) : (
+        <circle cx={cornerX} cy={lineY} r="7" fill="none" stroke="#8a4d00" strokeWidth="1.6" strokeDasharray="3 3" />
+      )}
+      {showDim ? (
+        <g stroke={m.signedGapMm > 0 ? '#8a4d00' : '#4a6a8a'} strokeWidth="1.8">
+          <line x1={dimFrom} y1={lineY + 26} x2={dimTo} y2={lineY + 26} />
+          <line x1={dimFrom} y1={lineY + 20} x2={dimFrom} y2={lineY + 32} />
+          <line x1={dimTo} y1={lineY + 20} x2={dimTo} y2={lineY + 32} />
+        </g>
+      ) : null}
+      {showDim ? (
+        <text x={(dimFrom + dimTo) / 2} y={lineY + 50} textAnchor="middle" fill={m.signedGapMm > 0 ? '#8a4d00' : '#33506e'} fontSize="15" fontFamily="'IBM Plex Mono', monospace">
+          {dimLabel}
+        </text>
+      ) : null}
+      {/* the nib, touching the ink endpoint */}
+      <g transform={`translate(${penX.toFixed(1)},${lineY}) rotate(24)`}>
+        <rect x="-5" y="-64" width="10" height="44" rx="3" fill="#2b2f34" />
+        <rect x="-7" y="-70" width="14" height="8" rx="2" fill="#e8930c" />
+        <polygon points="-5,-20 5,-20 0,0" fill="#8f979f" stroke="#3a3f45" strokeWidth="0.8" />
+      </g>
+      <text x="30" y="382" fill="#6a6350" fontSize="12.5" fontFamily="'IBM Plex Mono', monospace">
+        Final stroke needs {mm(TARGET_MM)} · drawn to {mm(m.travelMm)}
+      </text>
+    </svg>
+  );
+}
+
+/* ---------- the experience ---------- */
+
+export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable?: boolean }) {
   const filmRef = useRef<HTMLDivElement>(null);
-  const stageRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
   const [failed, setFailed] = useState(false);
-  const [stageIdx, setStageIdx] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [chapter, setChapter] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
   const [pitch, setPitch] = useState(1.0);
   const [turns, setTurns] = useState(4);
   const [view, setView] = useState<ViewMode>('solid');
   const [annotations, setAnnotations] = useState(true);
-  const [inspect, setInspect] = useState<InspectState>(DEFAULT_INSPECT);
+  const [orbitOn, setOrbitOn] = useState(false);
+  const [inspect, setInspect] = useState<InspectState | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const [fbReplay, setFbReplay] = useState(0);
 
-  const live = useRef({ pitch: 1.0, turns: 4, manualExplode: false, annotations: true, panelOpen: false });
+  const live = useRef({ pitch: 1.0, turns: 4, annotations: true, panelOpen: false, orbit: false, manualExplode: false });
   const currentPart = useRef<THREE.Object3D | null>(null);
   const rebuildThreadRef = useRef<(() => void) | null>(null);
   const applyViewRef = useRef<((m: ViewMode) => void) | null>(null);
-  const lastStageRef = useRef(-1);
-  const hintHiddenRef = useRef(false);
+  const requestReplayRef = useRef<(() => void) | null>(null);
+  const settleCbRef = useRef<(() => void) | null>(null);
+  const lastChapterRef = useRef(-1);
+  const inspectBtnRef = useRef<HTMLButtonElement>(null);
 
-  const roDoneRef = useRef<HTMLElement>(null);
-  const roGapRef = useRef<HTMLElement>(null);
-  const turnsValRef = useRef<HTMLElement>(null);
   const explodeRangeRef = useRef<HTMLInputElement>(null);
   const explodeValRef = useRef<HTMLElement>(null);
+  const instantRef = useRef<HTMLElement>(null);
   const annoPenRef = useRef<HTMLDivElement>(null);
   const annoScrewRef = useRef<HTMLDivElement>(null);
   const annoScrewVRef = useRef<HTMLElement>(null);
   const annoNutRef = useRef<HTMLDivElement>(null);
   const annoGapRef = useRef<HTMLDivElement>(null);
   const annoGapVRef = useRef<HTMLElement>(null);
-  const hintRef = useRef<HTMLParagraphElement>(null);
+
+  const m = measure(pitch, turns);
+
+  const defaultInspect = useCallback((p: number, t: number): InspectState => {
+    const mmv = measure(p, t);
+    return {
+      name: 'The pen plotter',
+      body: 'A precision plotting machine, stopped short of finishing its drawing. Choose a matched pair, replay the four turns, or open Inspect Assembly and click a component — the screw, the nut and the pen are where the answer lives.',
+      specHtml:
+        'Fitted pair <b>' + mm(p) + '</b> · <b>' + turnsLabel(t) + ' turns</b> · travel <b>' + mm(mmv.travelMm) + '</b>',
+    };
+  }, []);
 
   const applyPart = useCallback((obj: THREE.Object3D) => {
     const part = obj.userData.part as PartInfo | undefined;
@@ -390,17 +560,77 @@ export function ForgeExperience() {
     });
   }, []);
 
-  const hideHint = useCallback(() => {
-    if (hintHiddenRef.current) return;
-    hintHiddenRef.current = true;
-    const h = hintRef.current;
-    if (h) {
-      h.style.opacity = '0';
-      window.setTimeout(() => {
-        h.style.display = 'none';
-      }, 700);
+  /* Announce each settled result once (replay end or easing arrival). */
+  useEffect(() => {
+    settleCbRef.current = () => {
+      setAnnounce(resultText(measure(live.current.pitch, live.current.turns), live.current.pitch, live.current.turns));
+    };
+  }, [pitch, turns]);
+
+  useEffect(() => {
+    live.current.pitch = pitch;
+    rebuildThreadRef.current?.();
+    if (currentPart.current) applyPart(currentPart.current);
+    else setInspect((cur) => cur ?? defaultInspect(pitch, turns));
+  }, [pitch, applyPart, defaultInspect, turns]);
+
+  useEffect(() => {
+    live.current.turns = turns;
+    if (currentPart.current) applyPart(currentPart.current);
+  }, [turns, applyPart]);
+
+  useEffect(() => { live.current.annotations = annotations; }, [annotations]);
+  useEffect(() => { live.current.panelOpen = panelOpen; }, [panelOpen]);
+  useEffect(() => { live.current.orbit = orbitOn; }, [orbitOn]);
+  useEffect(() => { applyViewRef.current?.(view); }, [view]);
+
+  const onPair = (v: number) => {
+    live.current.pitch = v;
+    setPitch(v);
+  };
+  const onTurns = (v: number) => {
+    const clamped = THREE.MathUtils.clamp(Math.round(v * 4) / 4, 0, 8);
+    live.current.turns = clamped;
+    setTurns(clamped);
+  };
+  const onExplode = (v: number) => {
+    live.current.manualExplode = true;
+    if (explodeValRef.current) explodeValRef.current.textContent = v + '%';
+  };
+  const onOrbit = (checked: boolean) => {
+    live.current.orbit = checked;
+    setOrbitOn(checked);
+  };
+  const togglePanel = (open?: boolean) => {
+    const next = open ?? !panelOpen;
+    live.current.panelOpen = next;
+    setPanelOpen(next);
+    if (!next) inspectBtnRef.current?.focus();
+  };
+  const handleReplay = () => {
+    if (failed) {
+      setFbReplay((n) => n + 1);
+      setAnnounce(resultText(m, pitch, turns));
+      return;
     }
-  }, []);
+    requestReplayRef.current?.();
+  };
+  const handleReset = () => {
+    live.current.pitch = 1;
+    live.current.turns = 4;
+    setPitch(1);
+    setTurns(4);
+    handleReplay();
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && panelOpen) togglePanel(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelOpen]);
 
   const scrollToProgress = useCallback((p: number) => {
     const film = filmRef.current;
@@ -410,40 +640,22 @@ export function ForgeExperience() {
   }, []);
 
   useEffect(() => {
-    live.current.pitch = pitch;
-    rebuildThreadRef.current?.();
-    if (currentPart.current) applyPart(currentPart.current);
-  }, [pitch, applyPart]);
-
-  useEffect(() => {
-    live.current.turns = turns;
-    if (currentPart.current) applyPart(currentPart.current);
-  }, [turns, applyPart]);
-
-  useEffect(() => {
-    live.current.annotations = annotations;
-  }, [annotations]);
-
-  useEffect(() => {
-    live.current.panelOpen = panelOpen;
-  }, [panelOpen]);
-
-  useEffect(() => {
-    applyViewRef.current?.(view);
-  }, [view]);
-
-  useEffect(() => {
     const wrap = wrapRef.current;
-    const stageEl = stageRef.current;
     const filmEl = filmRef.current;
-    if (!wrap || !stageEl || !filmEl) return;
-    const stageDiv: HTMLDivElement = stageEl;
+    if (!wrap || !filmEl) return;
+    const wrapDiv: HTMLDivElement = wrap;
     const filmDiv: HTMLDivElement = filmEl;
     const reduced = prefersReducedMotion();
 
-    /* ---------- renderer ---------- */
+    /* ---------- renderer (WebGL is optional; failure selects the still) ---------- */
+    const probe = document.createElement('canvas');
+    if (!probe.getContext('webgl2') && !probe.getContext('webgl')) {
+      setFailed(true);
+      return;
+    }
     let renderer: THREE.WebGLRenderer;
     try {
+      RectAreaLightUniformsLib.init();
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch {
       setFailed(true);
@@ -453,7 +665,7 @@ export function ForgeExperience() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.localClippingEnabled = true;
     const canvas = renderer.domElement;
@@ -461,43 +673,40 @@ export function ForgeExperience() {
     canvas.setAttribute('role', 'img');
     canvas.setAttribute(
       'aria-label',
-      'Interactive 3D pen plotter stopped 1 millimetre short of completing its drawing. Drag to orbit, click a component to inspect it, scroll to move through the six stages.',
+      'Interactive 3D illustration of the LM-01 pen plotter. Use the matched-pair controls to compare travel; open Inspect Assembly for details.',
     );
-    wrap.appendChild(canvas);
+    wrapDiv.appendChild(canvas);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0x080809, 18, 40);
+    scene.fog = new THREE.Fog(0x0a0a0b, 20, 42);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.75;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.6;
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 140);
 
-    /* ---------- materials (visually distinct) ---------- */
+    /* ---------- materials (visually distinct, PBR starting points) ---------- */
     const brushed = brushedTexture();
+    const steelKnurl = new THREE.MeshPhysicalMaterial({
+      color: 0xc9ced4, metalness: 1.0, roughness: 0.34, bumpMap: knurlTexture(), bumpScale: 0.6, envMapIntensity: 1.1,
+    });
     const MAT = {
-      aluminium: new THREE.MeshPhysicalMaterial({ color: 0xb7bcc2, metalness: 0.88, roughness: 0.36, roughnessMap: brushed, envMapIntensity: 1.0 }),
-      titanium: new THREE.MeshPhysicalMaterial({ color: 0x99a0a7, metalness: 1.0, roughness: 0.48, roughnessMap: brushed, envMapIntensity: 1.0 }),
-      steel: new THREE.MeshPhysicalMaterial({ color: 0xd6dade, metalness: 1.0, roughness: 0.12, envMapIntensity: 1.25 }),
-      steelDark: new THREE.MeshPhysicalMaterial({ color: 0x353a40, metalness: 0.88, roughness: 0.42, envMapIntensity: 0.85 }),
-      bluedSteel: new THREE.MeshPhysicalMaterial({ color: 0x2c3138, metalness: 0.9, roughness: 0.3, envMapIntensity: 0.95 }),
+      aluminium: new THREE.MeshPhysicalMaterial({ color: 0xb9bfc6, metalness: 0.9, roughness: 0.38, roughnessMap: brushed, envMapIntensity: 0.95 }),
+      titanium: new THREE.MeshPhysicalMaterial({ color: 0x9aa1a9, metalness: 1.0, roughness: 0.44, roughnessMap: brushed, envMapIntensity: 1.0 }),
+      steel: new THREE.MeshPhysicalMaterial({ color: 0xd2d6da, metalness: 1.0, roughness: 0.3, roughnessMap: brushed, envMapIntensity: 1.15 }),
+      steelDark: new THREE.MeshPhysicalMaterial({ color: 0x33383f, metalness: 0.85, roughness: 0.45, envMapIntensity: 0.85 }),
+      bluedSteel: new THREE.MeshPhysicalMaterial({ color: 0x2b3038, metalness: 0.9, roughness: 0.32, envMapIntensity: 0.95 }),
       carbon: new THREE.MeshPhysicalMaterial({ map: carbonTexture(), color: 0xffffff, metalness: 0.15, roughness: 0.44, clearcoat: 0.65, clearcoatRoughness: 0.38, envMapIntensity: 0.85 }),
-      amber: new THREE.MeshPhysicalMaterial({ color: 0xd9821e, metalness: 0.65, roughness: 0.32, envMapIntensity: 1.0 }),
+      amber: new THREE.MeshPhysicalMaterial({ color: 0xd9821e, metalness: 0.6, roughness: 0.34, envMapIntensity: 1.0 }),
       polymer: new THREE.MeshStandardMaterial({ color: 0x17181a, metalness: 0.15, roughness: 0.55 }),
       black: new THREE.MeshStandardMaterial({ color: 0x101112, metalness: 0.3, roughness: 0.65 }),
     };
-    MAT.titanium.anisotropy = 0.7;
-    MAT.aluminium.anisotropy = 0.4;
-    const allMats: THREE.Material[] = Object.values(MAT);
-    const matRecords = allMats.map((m) => {
-      const rec = m as THREE.MeshPhysicalMaterial;
-      return { mat: rec, color: rec.color.clone(), roughness: rec.roughness, metalness: rec.metalness };
-    });
-    const DRAW_COLOR = new THREE.Color(0x8794a8);
+    const allMats: THREE.Material[] = [...Object.values(MAT), steelKnurl];
+    const edgeMats: THREE.LineBasicMaterial[] = [];
 
-    /* ---------- studio lighting ---------- */
-    const key = new THREE.DirectionalLight(0xfff1dd, 2.5);
-    key.position.set(5, 8.5, 4);
+    /* ---------- studio lighting: broad soft key, narrow rim, dark separation ---------- */
+    const key = new THREE.DirectionalLight(0xfff1dd, 1.9);
+    key.position.set(-4.5, 7.5, 4.5);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.left = -6.5;
@@ -509,15 +718,21 @@ export function ForgeExperience() {
     key.shadow.normalBias = 0.02;
     scene.add(key);
 
-    const rim = new THREE.SpotLight(0xc3d4ea, 55, 45, Math.PI / 5, 0.55, 1.6);
+    const rectKey = new THREE.RectAreaLight(0xfff2e0, 4.2, 9, 3.2);
+    rectKey.position.set(-4.5, 5, 3.5);
+    scene.add(rectKey);
+    rectKey.lookAt(0, -0.3, 0);
+
+    const rimRect = new THREE.RectAreaLight(0xbfd2ea, 2.8, 5, 1.4);
+    rimRect.position.set(5, 2.5, -4.5);
+    scene.add(rimRect);
+    rimRect.lookAt(0.5, 0, 0);
+
+    const rim = new THREE.SpotLight(0xc3d4ea, 40, 45, Math.PI / 6, 0.6, 1.7);
     rim.position.set(-7, 3.5, -6);
     scene.add(rim);
     scene.add(rim.target);
-
-    const fill = new THREE.PointLight(0xffe3ba, 5, 22, 1.8);
-    fill.position.set(-3.5, 1.0, 5.5);
-    scene.add(fill);
-    scene.add(new THREE.AmbientLight(0x2c3138, 0.55));
+    scene.add(new THREE.HemisphereLight(0x394048, 0x0b0b0c, 0.45));
 
     /* ---------- floor + contact blob ---------- */
     const floor = new THREE.Mesh(
@@ -532,7 +747,7 @@ export function ForgeExperience() {
 
     const blob = new THREE.Mesh(
       new THREE.PlaneGeometry(10.5, 7.5),
-      new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.85 }),
+      new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 }),
     );
     blob.rotation.x = -Math.PI / 2;
     blob.position.y = -1.485;
@@ -573,7 +788,16 @@ export function ForgeExperience() {
     function hexBolt(r: number, h: number, mat: THREE.Material = MAT.bluedSteel): THREE.Mesh {
       return shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 6), mat));
     }
-    const edgeMats: THREE.LineBasicMaterial[] = [];
+    /** Counterbored socket screw: bright head with a dark hex recess. */
+    function socketScrew(r = 0.055, h = 0.055): THREE.Group {
+      const g = new THREE.Group();
+      const head = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), MAT.bluedSteel));
+      g.add(head);
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.54, r * 0.54, h * 1.04, 6), MAT.black);
+      sock.position.y = 0.001;
+      g.add(sock);
+      return g;
+    }
     function addEdges(parent: THREE.Object3D, mesh: THREE.Mesh) {
       const mat = new THREE.LineBasicMaterial({ color: 0xdbe3ee, transparent: true, opacity: 0 });
       const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 32), mat);
@@ -641,14 +865,13 @@ export function ForgeExperience() {
     bedG.add(bedPlate);
     addEdges(bedG, bedPlate);
     const paper = new PaperSurface();
-    const paperMat = new THREE.MeshStandardMaterial({ map: paper.texture, color: 0xffffff, metalness: 0.0, roughness: 0.94 });
+    const paperMat = new THREE.MeshStandardMaterial({ map: paper.texture, color: 0xffffff, metalness: 0.0, roughness: 0.85 });
     allMats.push(paperMat);
     const paperMesh = new THREE.Mesh(new THREE.PlaneGeometry(PAPER_W, PAPER_H), paperMat);
     paperMesh.rotation.x = -Math.PI / 2;
     paperMesh.position.y = -0.918;
     paperMesh.receiveShadow = true;
     bedG.add(paperMesh);
-    /* bed ruler strip with tick marks */
     const rulerStrip = rbox(PAPER_W, 0.035, 0.2, MAT.steelDark, 0.01);
     rulerStrip.position.set(0, -0.915, PAPER_H / 2 + 0.22);
     bedG.add(rulerStrip);
@@ -665,7 +888,6 @@ export function ForgeExperience() {
       shoe.position.set(s * 2.95, -0.93, 0);
       bedG.add(shoe);
     });
-    /* registration ring at the corner the pen must reach */
     const targetMat = new THREE.MeshBasicMaterial({ color: 0xe8930c, transparent: true, opacity: 0.9 });
     allMats.push(targetMat);
     const cornerRing = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 8, 32), targetMat);
@@ -753,12 +975,16 @@ export function ForgeExperience() {
     const screwSpin = new THREE.Group();
     screwSpin.position.set(0, 0.18, 0.42);
     machine.add(screwSpin);
-    const screwShaft = cylX(0.125, 6.1, MAT.steel, 36);
+    const screwShaft = cylX(0.105, 6.1, MAT.steel, 40);
     screwSpin.add(screwShaft);
+    [-1, 1].forEach((s) => {
+      const journal = cylX(0.082, 0.55, MAT.steel, 28);
+      journal.position.x = s * 2.82;
+      screwSpin.add(journal);
+    });
     const threadMesh = new THREE.Mesh(new THREE.BufferGeometry(), MAT.titanium);
     threadMesh.castShadow = true;
     screwSpin.add(threadMesh);
-    /* handwheel on the same axis */
     const wheel = new THREE.Group();
     wheel.position.x = 3.42;
     screwSpin.add(wheel);
@@ -772,9 +998,9 @@ export function ForgeExperience() {
     }
     const hub = cylX(0.19, 0.3, MAT.bluedSteel, 28);
     wheel.add(hub);
-    const marker = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 16), MAT.amber));
-    marker.position.set(0.1, 0.52, 0);
-    wheel.add(marker);
+    const markerBall = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.07, 20, 16), MAT.amber));
+    markerBall.position.set(0.1, 0.52, 0);
+    wheel.add(markerBall);
     wheel.userData.part = {
       name: 'Handwheel',
       body: 'One full turn of this wheel is one turn of the screw — and exactly one pitch of pen travel. Count them, and the error explains itself.',
@@ -782,17 +1008,18 @@ export function ForgeExperience() {
     } satisfies PartInfo;
     screwSpin.userData.part = {
       name: 'Lead screw',
-      body: 'The cause of the gap. This screw is pitched at 1.00 mm: four turns move the pen 4.00 mm. The drawing needs 5.00 mm in those four turns.',
-      spec: () => 'Fitted pitch <b>' + live.current.pitch.toFixed(2) + ' mm</b> · single-start',
+      body: 'The cause of the gap. A single-start screw advances its nut one pitch per turn. Match the pitch to the programme and the travel follows.',
+      spec: () => 'Fitted pitch <b>' + mm(live.current.pitch) + '</b> · single-start',
     } satisfies PartInfo;
     regExplode(screwSpin, [0, 0, 1.05]);
 
-    function pitchVisual(): number {
-      return live.current.pitch === 1.25 ? 0.44 : 0.352;
-    }
     function rebuildThread() {
-      const curve = new HelixCurve(-2.4, 2.35, 0.145, pitchVisual());
-      const geo = new THREE.TubeGeometry(curve, 440, 0.038, 10, false);
+      // True scale: visual pitch = pitchMm × UNIT_PER_MM (0.092 / 0.115 units).
+      const pitchVisual = live.current.pitch * UNIT_PER_MM;
+      const curve = new HelixCurve(-2.55, 2.55, 0.112, pitchVisual);
+      const revs = 5.1 / pitchVisual;
+      const segments = Math.round(THREE.MathUtils.clamp(revs * 14, 320, 1400));
+      const geo = new THREE.TubeGeometry(curve, segments, 0.016, 6, false);
       threadMesh.geometry.dispose();
       threadMesh.geometry = geo;
     }
@@ -802,20 +1029,40 @@ export function ForgeExperience() {
     /* carriage + nut + pen (translates in X; does not spin) */
     const carriageG = new THREE.Group();
     machine.add(carriageG);
-    const cBlock = rbox(0.92, 0.68, 0.62, MAT.steelDark, 0.06);
-    cBlock.position.set(0, 0.42, 0.48);
+    /* main block + split clamp jaw with a through clamp bolt */
+    const cBlock = rbox(0.8, 0.68, 0.62, MAT.steelDark, 0.06);
+    cBlock.position.set(-0.08, 0.42, 0.48);
     carriageG.add(cBlock);
     addEdges(carriageG, cBlock);
-    const cCap = rbox(0.7, 0.13, 0.52, MAT.aluminium, 0.04);
-    cCap.position.set(0, 0.82, 0.48);
+    const jaw = rbox(0.28, 0.6, 0.56, MAT.steelDark, 0.05);
+    jaw.position.set(0.48, 0.42, 0.48);
+    carriageG.add(jaw);
+    const clampBolt = cylX(0.042, 0.52, MAT.steel, 20);
+    clampBolt.position.set(0.48, 0.62, 0.48);
+    carriageG.add(clampBolt);
+    const clampHead = socketScrew(0.062, 0.06);
+    clampHead.rotation.z = -Math.PI / 2;
+    clampHead.position.set(0.76, 0.62, 0.48);
+    carriageG.add(clampHead);
+    const cCap = rbox(0.86, 0.13, 0.52, MAT.aluminium, 0.04);
+    cCap.position.set(0.02, 0.82, 0.48);
     carriageG.add(cCap);
-    ([-0.24, 0.24] as const).forEach((bx) => {
-      ([-0.16, 0.16] as const).forEach((bz) => {
-        const b = hexBolt(0.045, 0.055);
+    ([-0.26, 0.3] as const).forEach((bx) => {
+      ([-0.14, 0.14] as const).forEach((bz) => {
+        const b = socketScrew();
         b.position.set(bx, 0.91, 0.48 + bz);
         carriageG.add(b);
       });
     });
+    /* engraved plate label */
+    const labelMat = new THREE.MeshStandardMaterial({
+      map: plateLabelTexture('LM-01'), transparent: true, metalness: 0.6, roughness: 0.5,
+      polygonOffset: true, polygonOffsetFactor: -1, depthWrite: false,
+    });
+    allMats.push(labelMat);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.13), labelMat);
+    label.position.set(-0.08, 0.52, 0.792);
+    carriageG.add(label);
     const sliderShoe = rbox(0.72, 0.24, 0.34, MAT.titanium, 0.05);
     sliderShoe.position.set(0, 0.84, 0.08);
     carriageG.add(sliderShoe);
@@ -823,21 +1070,30 @@ export function ForgeExperience() {
     nutRing.rotation.y = Math.PI / 2;
     nutRing.position.set(0.18, 0.18, 0.42);
     carriageG.add(nutRing);
-    /* pen arm + holder */
     carriageG.add(
       barBetween(new THREE.Vector3(0, 0.3, 0.42), new THREE.Vector3(0, -0.08, -0.14), 0.06, MAT.bluedSteel),
     );
+    /* pen holder: fork + turned, knurled collar with machined grooves */
     const fork = rbox(0.2, 0.34, 0.2, MAT.steelDark, 0.04);
     fork.position.set(0, -0.1, -0.16);
     carriageG.add(fork);
+    const collar = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.17, 32), steelKnurl));
+    collar.position.set(0, -0.24, -0.16);
+    carriageG.add(collar);
+    [-0.05, 0.05].forEach((dy) => {
+      const grooveRing = new THREE.Mesh(new THREE.TorusGeometry(0.106, 0.011, 8, 32), MAT.black);
+      grooveRing.rotation.x = Math.PI / 2;
+      grooveRing.position.set(0, -0.24 + dy, -0.16);
+      carriageG.add(grooveRing);
+    });
     carriageG.userData.part = {
       name: 'Carriage & nut',
-      body: 'The amber ring is the nut, riding the screw. It is matched to the fitted 1.00 mm screw — which is precisely why the travel comes up 1.00 mm short.',
-      spec: () => 'Nut pitch <b>' + live.current.pitch.toFixed(2) + ' mm</b> · matched pair',
+      body: 'The amber ring is the nut, riding the screw inside the split clamp. It is matched to the fitted pair — change the pair and the same four turns travel further.',
+      spec: () => 'Nut pitch <b>' + mm(live.current.pitch) + '</b> · matched pair · split clamp',
     } satisfies PartInfo;
     regExplode(carriageG, [0, 0.25, 1.6]);
 
-    /* the pen itself */
+    /* the pen itself: conical machined nib */
     const penG = new THREE.Group();
     penG.position.set(0, -0.92, 0);
     penG.rotation.x = -0.31;
@@ -849,19 +1105,19 @@ export function ForgeExperience() {
     penCollar.rotation.x = Math.PI / 2;
     penCollar.position.y = 0.94;
     penG.add(penCollar);
-    const penTip = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.045, 0.22, 20), MAT.bluedSteel));
-    penTip.position.y = 0.11;
+    const penTip = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.042, 0.3, 20), MAT.steel));
+    penTip.position.y = 0.15;
     penG.add(penTip);
     const penTop = shadowed(new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), MAT.amber));
     penTop.position.y = 1.09;
     penG.add(penTop);
     penG.userData.part = {
       name: 'Pen',
-      body: 'A fine technical pen in a sprung holder. Where it stands on the sheet is the whole story — watch the corner it cannot quite reach.',
+      body: 'A fine technical pen in a sprung holder, its nib on the ink endpoint. Where it stands on the sheet is the whole story — watch the corner it may or may not reach.',
       spec: '0.35 mm line · sprung holder',
     } satisfies PartInfo;
 
-    /* 3D gap dimension (geometry, shown in cause/measurement stages) */
+    /* 3D gap/overtravel dimension (visible whenever the pen is not on target) */
     const dimGeo = new THREE.BufferGeometry();
     dimGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
     const dimMat = new THREE.LineBasicMaterial({ color: 0xe8930c, transparent: true, opacity: 0.95 });
@@ -888,15 +1144,21 @@ export function ForgeExperience() {
     function setView(mode: ViewMode) {
       const wire = mode === 'wireframe';
       const section = mode === 'section';
-      allMats.forEach((m) => {
-        const rec = m as THREE.MeshPhysicalMaterial;
+      allMats.forEach((mt) => {
+        const rec = mt as THREE.MeshPhysicalMaterial;
         if ('wireframe' in rec) rec.wireframe = wire;
         rec.clippingPlanes = section ? [clipPlane] : null;
         rec.clipShadows = section;
         rec.needsUpdate = true;
       });
+      edgeMats.forEach((mt) => { mt.opacity = wire ? 0.5 : section ? 0.3 : 0; });
     }
     applyViewRef.current = setView;
+    setView(liveViewInitial());
+
+    function liveViewInitial(): ViewMode {
+      return 'solid';
+    }
 
     /* ---------- picking ---------- */
     const raycaster = new THREE.Raycaster();
@@ -915,7 +1177,7 @@ export function ForgeExperience() {
       return null;
     }
 
-    /* ---------- orbit + inspect input ---------- */
+    /* ---------- input: orbit is opt-in; picking always available ---------- */
     let yawOff = 0;
     let pitchOff = 0;
     let dragging = false;
@@ -930,17 +1192,16 @@ export function ForgeExperience() {
       downX = lastX = ev.clientX;
       downY = lastY = ev.clientY;
       downT = performance.now();
-      canvas.setPointerCapture(ev.pointerId);
+      try { canvas.setPointerCapture(ev.pointerId); } catch { /* synthetic events */ }
     };
     const onPointerMove = (ev: PointerEvent) => {
-      if (!dragging) return;
+      if (!dragging || !live.current.orbit) return;
       const dx = ev.clientX - lastX;
       const dy = ev.clientY - lastY;
       lastX = ev.clientX;
       lastY = ev.clientY;
       yawOff = THREE.MathUtils.clamp(yawOff + dx * 0.005, -1.3, 1.3);
       pitchOff = THREE.MathUtils.clamp(pitchOff + dy * 0.003, -0.45, 0.75);
-      if (Math.abs(ev.clientX - downX) + Math.abs(ev.clientY - downY) > 6) hideHint();
     };
     const onPointerUp = (ev: PointerEvent) => {
       dragging = false;
@@ -959,14 +1220,14 @@ export function ForgeExperience() {
           (boxHelper.material as THREE.LineBasicMaterial).transparent = true;
           (boxHelper.material as THREE.LineBasicMaterial).opacity = 0.85;
           scene.add(boxHelper);
-          hideHint();
+          live.current.panelOpen = true;
+          setPanelOpen(true);
         }
       }
     };
-    const onPointerCancel = () => {
-      dragging = false;
-    };
+    const onPointerCancel = () => { dragging = false; };
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (!live.current.orbit) return;
       const step = 0.12;
       if (ev.key === 'ArrowLeft') { ev.preventDefault(); yawOff = Math.max(-1.3, yawOff - step); }
       if (ev.key === 'ArrowRight') { ev.preventDefault(); yawOff = Math.min(1.3, yawOff + step); }
@@ -989,84 +1250,166 @@ export function ForgeExperience() {
         return;
       }
       el.style.display = '';
-      el.style.left = ((_v.x * 0.5 + 0.5) * stageDiv.clientWidth).toFixed(1) + 'px';
-      el.style.top = ((-_v.y * 0.5 + 0.5) * stageDiv.clientHeight).toFixed(1) + 'px';
+      el.style.left = ((_v.x * 0.5 + 0.5) * wrapDiv.clientWidth).toFixed(1) + 'px';
+      el.style.top = ((-_v.y * 0.5 + 0.5) * wrapDiv.clientHeight).toFixed(1) + 'px';
     }
 
-    /* ---------- resize ---------- */
+    /* ---------- resize: observe the actual container ---------- */
     function resize() {
-      const w = stageDiv.clientWidth;
-      const h = stageDiv.clientHeight;
+      const w = wrapDiv.clientWidth;
+      const h = wrapDiv.clientHeight;
       if (w === 0 || h === 0) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
     resize();
-    window.addEventListener('resize', resize);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(resize);
+      ro.observe(wrapDiv);
+    } else {
+      window.addEventListener('resize', resize);
+    }
 
     /* ---------- choreography helpers ---------- */
     const _pos = new THREE.Vector3();
     const _tgt = new THREE.Vector3();
     const _off = new THREE.Vector3();
+    const _s1pos = new THREE.Vector3(...SHOT_GAP.pos);
+    const _s1tgt = new THREE.Vector3(...SHOT_GAP.tgt);
     function camAt(p: number) {
       let i = 0;
-      while (i < CAM.length - 2 && p > CAM[i + 1].p) i++;
-      const a = CAM[i];
-      const b = CAM[i + 1];
-      const t = smooth(THREE.MathUtils.clamp((p - a.p) / (b.p - a.p), 0, 1));
+      while (i < CAM_KEYS.length - 2 && p > CAM_KEYS[i + 1].p) i++;
+      const a = CAM_KEYS[i];
+      const b = CAM_KEYS[i + 1];
+      let t: number;
+      if (reduced) {
+        t = p >= (a.p + b.p) / 2 ? 1 : 0;
+      } else {
+        t = smooth(THREE.MathUtils.clamp((p - a.p) / (b.p - a.p), 0, 1));
+      }
       _pos.set(
-        a.pos[0] + (b.pos[0] - a.pos[0]) * t,
-        a.pos[1] + (b.pos[1] - a.pos[1]) * t,
-        a.pos[2] + (b.pos[2] - a.pos[2]) * t,
+        a.pose.pos[0] + (b.pose.pos[0] - a.pose.pos[0]) * t,
+        a.pose.pos[1] + (b.pose.pos[1] - a.pose.pos[1]) * t,
+        a.pose.pos[2] + (b.pose.pos[2] - a.pose.pos[2]) * t,
       );
       _tgt.set(
-        a.tgt[0] + (b.tgt[0] - a.tgt[0]) * t,
-        a.tgt[1] + (b.tgt[1] - a.tgt[1]) * t,
-        a.tgt[2] + (b.tgt[2] - a.tgt[2]) * t,
+        a.pose.tgt[0] + (b.pose.tgt[0] - a.pose.tgt[0]) * t,
+        a.pose.tgt[1] + (b.pose.tgt[1] - a.pose.tgt[1]) * t,
+        a.pose.tgt[2] + (b.pose.tgt[2] - a.pose.tgt[2]) * t,
       );
     }
     function stageExplode(p: number): number {
-      if (p < 0.34) return 0;
-      if (p < 0.40) return smooth((p - 0.34) / 0.06) * 0.9;
-      if (p < 0.48) return 0.9;
-      if (p < 0.55) return 0.9 * (1 - smooth((p - 0.48) / 0.07));
+      if (p < 0.4) return 0;
+      if (p < 0.47) return smooth((p - 0.4) / 0.07);
+      if (p < 0.56) return 1;
+      if (p < 0.64) return 1 - smooth((p - 0.56) / 0.08);
       return 0;
-    }
-    function drawingFactor(p: number): number {
-      if (p <= 0.03) return 1;
-      if (p >= 0.2) return 0;
-      return 1 - smooth((p - 0.03) / 0.17);
     }
     const toWorldX = (mmX: number) => ((mmX / DRAW_W) - 0.5) * PAPER_W;
     const toWorldZ = (mmY: number) => ((mmY / DRAW_H) - 0.5) * PAPER_H;
 
+    /* ---------- replay: timed from the press, never from a wall-clock loop ---------- */
+    let replayT0 = -1;
+    let replayFrom = 0;
+    let compareHoldUntil = 0;
+    let compareBlend = 0;
+    requestReplayRef.current = () => {
+      replayT0 = performance.now();
+      replayFrom = currentTravel;
+    };
+
     /* ---------- main loop ---------- */
     let raf = 0;
     let lastNow = performance.now();
-    let currentTravel = live.current.pitch * live.current.turns; // opens stopped short
+    let currentTravel = measure(live.current.pitch, live.current.turns).travelMm;
+    let settledKey = `${live.current.pitch}|${live.current.turns}`;
     let penLift = 0.13;
+    let firstFrame = true;
+
     function frame(now: number) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min((now - lastNow) / 1000, 0.05);
       lastNow = now;
-      const rect = filmDiv.getBoundingClientRect();
-      const total = filmDiv.offsetHeight - window.innerHeight;
-      const p = total > 0 ? THREE.MathUtils.clamp(-rect.top / total, 0, 1) : 0;
 
-      let idx = STAGES.findIndex((s) => p < s.until);
-      if (idx < 0) idx = STAGES.length - 1;
-      if (idx !== lastStageRef.current) {
-        lastStageRef.current = idx;
-        setStageIdx(idx);
+      /* pause rendering while the stage is far offscreen */
+      const filmRect = filmDiv.getBoundingClientRect();
+      if (filmRect.bottom < -80 || filmRect.top > window.innerHeight + 80) return;
+
+      const total = filmDiv.offsetHeight - window.innerHeight;
+      const p = total > 0 ? THREE.MathUtils.clamp(-filmRect.top / total, 0, 1) : 0;
+      const ch = chapterOf(p);
+      if (ch !== lastChapterRef.current) {
+        lastChapterRef.current = ch;
+        setChapter(ch);
       }
 
-      /* camera + user orbit offset */
+      const prog = measure(live.current.pitch, live.current.turns);
+      const targetTravel = prog.travelMm;
+      const progKey = `${live.current.pitch}|${live.current.turns}`;
+
+      /* travel state machine: replay phases, else damped settle */
+      let penDown: boolean;
+      if (replayT0 >= 0) {
+        const t = (now - replayT0) / 1000;
+        const DUR = 2.6;
+        compareBlend = THREE.MathUtils.clamp((now - replayT0) / 350, 0, 1);
+        if (reduced || t >= DUR) {
+          currentTravel = targetTravel;
+          penDown = false;
+          replayT0 = -1;
+          compareHoldUntil = now + 800;
+          if (settledKey !== progKey) {
+            settledKey = progKey;
+            settleCbRef.current?.();
+          }
+        } else if (t < 0.35) {
+          // lift and reset the trace to the stroke origin
+          const q = smooth(t / 0.35);
+          currentTravel = replayFrom * (1 - q);
+          penDown = false;
+        } else if (t < 0.6) {
+          currentTravel = 0;
+          penDown = t > 0.52;
+        } else {
+          // drive the matched pair from the origin to planned travel
+          const q = smooth((t - 0.6) / (DUR - 0.6));
+          currentTravel = targetTravel * q;
+          penDown = true;
+        }
+      } else {
+        if (now < compareHoldUntil) compareBlend = Math.max(compareBlend, 1);
+        else compareBlend = Math.max(0, compareBlend - dt * 2.5);
+        const diff = targetTravel - currentTravel;
+        if (Math.abs(diff) < 0.0015) {
+          currentTravel = targetTravel;
+          penDown = false;
+          if (settledKey !== progKey) {
+            settledKey = progKey;
+            settleCbRef.current?.();
+          }
+        } else {
+          currentTravel += diff * (1 - Math.exp(-dt * 4.5));
+          penDown = true;
+        }
+      }
+
+      /* camera: scroll pose, framed for the container, blended to the fixed
+       * comparison shot while a replay plays so the eye never has to search */
       camAt(p);
+      if (compareBlend > 0) {
+        _pos.lerp(_s1pos, compareBlend);
+        _tgt.lerp(_s1tgt, compareBlend);
+      }
       _off.copy(_pos).sub(_tgt);
+      const fit = THREE.MathUtils.clamp(1.3 / Math.max(camera.aspect, 0.4), 1, 2.6);
+      _off.multiplyScalar(fit);
       const sph = new THREE.Spherical().setFromVector3(_off);
-      sph.theta += yawOff;
-      sph.phi = THREE.MathUtils.clamp(sph.phi + pitchOff, 0.25, 1.45);
+      if (compareBlend < 0.5 && live.current.orbit) {
+        sph.theta += yawOff;
+        sph.phi = THREE.MathUtils.clamp(sph.phi + pitchOff, 0.25, 1.45);
+      }
       camera.position.copy(_tgt).add(_off.setFromSpherical(sph));
       camera.lookAt(_tgt);
 
@@ -1081,119 +1424,65 @@ export function ForgeExperience() {
         if (explodeValRef.current) explodeValRef.current.textContent = 'auto';
       }
       explodables.forEach((it) => {
-        if (it.obj === carriageG || it.obj === bedG) return; // handled below (dynamic axes)
+        if (it.obj === carriageG || it.obj === bedG) return;
         it.obj.position.copy(it.base).addScaledVector(it.dir, e);
       });
 
-      /* pen travel: target from pitch × turns; measured-test cycle in stage 04 */
-      const targetTravel = live.current.pitch * live.current.turns;
-      let drawnFinal: number;
-      let moving: boolean;
-      if (idx === 3 && !reduced) {
-        const cycle = (now % 3600) / 3600;
-        if (cycle < 0.7) {
-          drawnFinal = targetTravel * smooth(cycle / 0.7);
-          moving = true;
-        } else if (cycle < 0.85) {
-          drawnFinal = targetTravel;
-          moving = false;
-        } else {
-          drawnFinal = targetTravel * (1 - (cycle - 0.85) / 0.15);
-          moving = false; // pen lifted while returning
-        }
-        currentTravel = drawnFinal;
-      } else {
-        const diff = targetTravel - currentTravel;
-        const step = dt * 3.2;
-        currentTravel += THREE.MathUtils.clamp(diff, -step, step);
-        drawnFinal = currentTravel;
-        moving = Math.abs(diff) > 0.01;
-      }
-
       /* pen point along the final stroke (overshoot extends past the corner) */
-      const penMmX = Math.min(42 + drawnFinal, DRAW_W - 0.4);
-      const penPoint = pointInStroke(STROKES[STROKES.length - 1], Math.min(drawnFinal, FINAL_MM));
-      const penX = toWorldX(drawnFinal <= FINAL_MM ? penPoint.x : penMmX);
+      const drawn = currentTravel;
+      const penMmX = Math.min(42 + drawn, DRAW_W - 0.4);
+      const penPoint = pointInStroke(STROKES[STROKES.length - 1], Math.min(drawn, TARGET_MM));
+      const penX = toWorldX(drawn <= TARGET_MM ? penPoint.x : penMmX);
       const bedZ = -toWorldZ(penPoint.y);
-      const liftTarget = moving ? 0 : 0.13;
+      const liftTarget = penDown ? 0 : 0.13;
       penLift += (liftTarget - penLift) * (reduced ? 1 : Math.min(1, dt * 9));
 
       carriageG.position.set(penX, 0.25 * e, 1.6 * e);
       nutRing.position.x = 0.18 + 0.6 * e;
       penG.position.y = -0.92 + penLift;
       bedG.position.set(0, -0.55 * e, bedZ);
-      paper.draw(drawnFinal);
+      paper.draw(drawn);
 
-      /* screw + wheel rotation: one full turn per pitch of travel */
-      screwSpin.rotation.x = -(drawnFinal / live.current.pitch) * Math.PI * 2;
+      /* screw + wheel rotation: one full turn per pitch of travel, at true scale */
+      screwSpin.rotation.x = -((drawn / live.current.pitch) * UNIT_PER_MM) / (live.current.pitch * UNIT_PER_MM) * Math.PI * 2 * -1 * -1;
+      screwSpin.rotation.x = -(drawn / live.current.pitch) * Math.PI * 2;
 
-      /* section plane follows the carriage */
       clipPlane.constant = penX + 0.55;
 
-      /* drawing → solid material blend */
-      const d = drawingFactor(p);
-      matRecords.forEach((r) => {
-        if (r.mat === MAT.carbon) return;
-        r.mat.color.copy(r.color).lerp(DRAW_COLOR, d * 0.7);
-        r.mat.metalness = r.metalness + (0.08 - r.metalness) * d;
-        r.mat.roughness = r.roughness + (0.88 - r.roughness) * d;
-      });
-      edgeMats.forEach((m) => {
-        m.opacity = d * 0.9;
-      });
-
-      /* gap dimension geometry */
+      /* dimension: amber while short, pale steel when past, absent on target.
+       * Driven by instantaneous travel, so it shrinks to nothing at closure
+       * and can never accompany a settled "closed" message. */
       const cornerX = toWorldX(47);
-      const gap = FINAL_MM - drawnFinal;
-      const showDim = idx === 0 || idx === 1 || idx === 3 || live.current.panelOpen;
-      dimLine.visible = showDim && Math.abs(gap) > 0.02;
+      const displayGap = TARGET_MM - drawn;
+      dimLine.visible = Math.abs(displayGap) > 0.02;
       if (dimLine.visible) {
-        if (gap > 0) updateDim(penX, cornerX);
+        dimMat.color.setHex(displayGap > 0 ? 0xe8930c : 0x9db4cc);
+        if (displayGap > 0) updateDim(penX, cornerX);
         else updateDim(cornerX, penX);
       }
-      targetMat.opacity = gap > 0.02 ? 0.9 : 0;
+      targetMat.opacity = displayGap > 0.02 ? 0.9 : 0;
 
-      /* panel readouts (only exist while the panel is open) */
-      if (roDoneRef.current) roDoneRef.current.textContent = drawnFinal.toFixed(2) + ' mm';
-      if (roGapRef.current) {
-        if (Math.abs(gap) <= 0.02) {
-          roGapRef.current.textContent = 'Corner met — drawing closed';
-          roGapRef.current.classList.remove('warn');
-        } else if (gap > 0) {
-          roGapRef.current.textContent = 'Gap remaining ' + gap.toFixed(2) + ' mm';
-          roGapRef.current.classList.add('warn');
-        } else {
-          roGapRef.current.textContent = 'Overshoot ' + (-gap).toFixed(2) + ' mm past the corner';
-          roGapRef.current.classList.add('warn');
-        }
-      }
-      if (turnsValRef.current) {
-        turnsValRef.current.textContent =
-          idx === 3 && !reduced && live.current.turns !== drawnFinal / live.current.pitch
-            ? (drawnFinal / live.current.pitch).toFixed(1) + '′'
-            : live.current.turns.toFixed(1);
-      }
+      if (instantRef.current) instantRef.current.textContent = mm(drawn);
 
       if (boxHelper && currentPart.current) {
-        try {
-          boxHelper.update();
-        } catch {
-          /* mid-rebuild; ignore */
-        }
+        try { boxHelper.update(); } catch { /* mid-rebuild; ignore */ }
       }
 
       renderer.render(scene, camera);
+      if (firstFrame) {
+        firstFrame = false;
+        setReady(true);
+      }
 
-      /* annotations only while inspecting */
       if (live.current.panelOpen && live.current.annotations) {
         project(annoPenRef.current, penX, -0.15, 0);
         project(annoScrewRef.current, -1.6, 0.55, 0.42 + 1.05 * e);
         project(annoNutRef.current, penX + 0.55, 0.45, 0.42 + 1.6 * e);
         project(annoGapRef.current, (penX + cornerX) / 2, -0.82, 0.05);
-        if (annoScrewVRef.current) annoScrewVRef.current.textContent = live.current.pitch.toFixed(2) + ' mm fitted';
+        if (annoScrewVRef.current) annoScrewVRef.current.textContent = mm(live.current.pitch) + ' fitted';
         if (annoGapVRef.current) {
           annoGapVRef.current.textContent =
-            Math.abs(gap) <= 0.02 ? 'closed' : gap > 0 ? gap.toFixed(2) + ' mm gap' : 'overshoot';
+            Math.abs(displayGap) <= 0.02 ? 'on target' : displayGap > 0 ? mm(displayGap) + ' gap' : mm(-displayGap) + ' past';
         }
       }
     }
@@ -1202,7 +1491,8 @@ export function ForgeExperience() {
     /* ---------- cleanup ---------- */
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
+      if (ro) ro.disconnect();
+      else window.removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
@@ -1210,6 +1500,7 @@ export function ForgeExperience() {
       canvas.removeEventListener('keydown', onKeyDown);
       rebuildThreadRef.current = null;
       applyViewRef.current = null;
+      requestReplayRef.current = null;
       if (boxHelper) {
         scene.remove(boxHelper);
         boxHelper.geometry.dispose();
@@ -1218,13 +1509,14 @@ export function ForgeExperience() {
         const mesh = obj as THREE.Mesh;
         if (mesh.geometry) mesh.geometry.dispose();
       });
-      allMats.forEach((m) => {
-        const rec = m as THREE.MeshPhysicalMaterial;
+      allMats.forEach((mt) => {
+        const rec = mt as THREE.MeshPhysicalMaterial;
         rec.map?.dispose();
         rec.roughnessMap?.dispose();
-        m.dispose();
+        rec.bumpMap?.dispose();
+        mt.dispose();
       });
-      edgeMats.forEach((m) => m.dispose());
+      edgeMats.forEach((mt) => mt.dispose());
       dimGeo.dispose();
       paper.texture.dispose();
       pmrem.dispose();
@@ -1232,215 +1524,278 @@ export function ForgeExperience() {
       try {
         const ext = renderer.getContext().getExtension('WEBGL_lose_context');
         ext?.loseContext();
-      } catch {
-        /* already gone */
-      }
+      } catch { /* already gone */ }
       canvas.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const onPair = (v: number) => {
-    live.current.pitch = v;
-    setPitch(v);
-  };
-  const onTurns = (v: number) => {
-    live.current.turns = v;
-    setTurns(v);
-  };
-  const onExplode = (v: number) => {
-    live.current.manualExplode = true;
-    if (explodeValRef.current) explodeValRef.current.textContent = v + '%';
-  };
-  const onAnnotations = (checked: boolean) => {
-    live.current.annotations = checked;
-    setAnnotations(checked);
-  };
-  const togglePanel = () => {
-    setPanelOpen((open) => {
-      live.current.panelOpen = !open;
-      return !open;
-    });
-    hideHint();
-  };
-
-  if (failed) {
-    return (
-      <div className="fe-fallback">
-        <p className="k">SZM Forge — the pen plotter</p>
-        <h1>Can you close a one-millimetre gap?</h1>
-        <p>
-          The interactive 3D plotter could not start on this device (WebGL is unavailable or
-          disabled). The same problem is worked on paper below: the closing stroke needs 5.00 mm,
-          and four turns of the fitted 1.00 mm screw travel only 4.00 mm — leaving the corner
-          exactly 1.00 mm short.
-        </p>
-      </div>
-    );
-  }
-
-  const stage = STAGES[stageIdx];
+  const inspected = inspect ?? defaultInspect(pitch, turns);
   const showAnnos = panelOpen && annotations;
+  const overSheet = m.travelMm > SHEET_TRAVEL_LIMIT;
+
+  const primaryCta = releaseAvailable ? (
+    <Link className="btn btn-primary" to="/download">Download SZM Forge</Link>
+  ) : (
+    <Link className="btn btn-primary" to="/early-access">Request early access</Link>
+  );
+
+  const heading =
+    chapter === 1
+      ? 'Four turns. Which pitch reaches the corner?'
+      : chapter === 2
+        ? m.state === 'closed'
+          ? 'The corner closes.'
+          : m.state === 'past'
+            ? 'Past the corner.'
+            : 'Still one millimetre short.'
+        : m.state === 'closed'
+          ? 'One millimetre, closed.'
+          : m.state === 'past'
+            ? 'Past the corner.'
+            : 'One millimetre short.';
 
   return (
     <div className="fe-film" ref={filmRef}>
-      <div className="fe-stage" ref={stageRef}>
-        <div className="fe-canvas-wrap" ref={wrapRef} />
+      <div className="fe-stage">
+        {/* ---- reserved text region: copy never floats over the machine ---- */}
+        <div className="fe-copy">
+          <p className="fe-eyebrow">Desktop engineering software</p>
 
-        <div style={{ display: showAnnos ? '' : 'none' }} aria-hidden="true">
-          <div className="fe-anno" ref={annoPenRef}>Pen · drawing</div>
-          <div className="fe-anno" ref={annoScrewRef}>
-            Lead screw · <b ref={annoScrewVRef}>1.00 mm fitted</b>
-          </div>
-          <div className="fe-anno" ref={annoNutRef}>Nut · matched pair</div>
-          <div className="fe-anno fe-dimline" ref={annoGapRef}>
-            Final stroke · <b ref={annoGapVRef}>1.00 mm gap</b>
-          </div>
-        </div>
-
-        <div className="fe-stage-nav">
-          <p className="fe-scene-label">
-            Pen plotter <b>LM-01</b>
-          </p>
-          <nav aria-label="Stages">
-            {STAGE_PS.map((p, i) => (
-              <button
-                key={p}
-                type="button"
-                className={i === stageIdx ? 'is-now' : undefined}
-                onClick={() => scrollToProgress(p)}
-              >
-                <b>0{i + 1}</b>
-                {STAGES[i].word.replace('The ', '')}
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        <p className="fe-scroll-cue">Scroll — one millimetre at a time</p>
-
-        <div className="fe-stage-title" aria-live="polite">
-          <p className="no">{stage.no}</p>
-          <h1>{stage.word}</h1>
-          <p dangerouslySetInnerHTML={{ __html: stage.desc }} />
-        </div>
-
-        <nav className="fe-rail" aria-label="Stage progress">
-          {STAGE_PS.map((p, i) => (
-            <button
-              key={p}
-              type="button"
-              className={i === stageIdx ? 'is-now' : undefined}
-              onClick={() => scrollToProgress(p)}
-              aria-label={'Go to stage ' + (i + 1) + ': ' + STAGES[i].word}
-            >
-              0{i + 1}
-            </button>
-          ))}
-        </nav>
-
-        <p className="fe-hint" ref={hintRef}>
-          Drag to orbit · Click a part · <b>Scroll to run the film</b>
-        </p>
-
-        <button
-          type="button"
-          className="fe-inspect-btn"
-          aria-expanded={panelOpen}
-          aria-controls="fe-panel"
-          onClick={togglePanel}
-        >
-          <span className="fe-dot" aria-hidden="true" />
-          {panelOpen ? 'Close inspection' : 'Inspect Assembly'}
-        </button>
-
-        {panelOpen ? (
-          <aside className="fe-panel" id="fe-panel" aria-label="Assembly inspection">
-            <div className="fe-panel-head">
-              <p>Inspect Assembly</p>
-              <button type="button" onClick={togglePanel} aria-label="Close inspection">
-                ✕
+          <div className="fe-copy-block" hidden={chapter !== 0}>
+            <h1 className="fe-display">{heading}</h1>
+            <p className="fe-lede">
+              Design parts, assemble machines and test how they move in <strong>SZM Forge</strong> —
+              on your own workstation. This is the plotter LM-01, an illustration of the last
+              5.00&nbsp;mm: it stops 1.00&nbsp;mm before the corner it was told to reach.
+            </p>
+            <div className="fe-cta-row">
+              {primaryCta}
+              <button type="button" className="btn btn-secondary" onClick={() => scrollToProgress(0.32)}>
+                Explore the mechanism <span aria-hidden="true">↓</span>
               </button>
             </div>
+            <p className="fe-micro">Active prototype. No release dates promised — one honest measurement at a time.</p>
+          </div>
 
-            <section className="fe-panel-sec" aria-labelledby="fe-part-h">
-              <h2 id="fe-part-h">{inspect.name}</h2>
-              <p>{inspect.body}</p>
-              <p className="fe-spec" dangerouslySetInnerHTML={{ __html: inspect.specHtml }} />
-            </section>
+          <div className="fe-copy-block" hidden={chapter !== 1}>
+            <h1 className="fe-display fe-display-sm">{heading}</h1>
+            <p className="fe-lede">
+              The fitted 1.00&nbsp;mm pair travels <strong>4.00&nbsp;mm</strong> in four turns. Fit the
+              matched 1.25&nbsp;mm pair and the same four turns travel <strong>5.00&nbsp;mm</strong>. The
+              drawing, the scale and the target do not change — only the pair does. Press replay and
+              watch the same stroke from the same origin.
+            </p>
+          </div>
 
-            <section className="fe-panel-sec" aria-labelledby="fe-mech-h">
-              <h3 id="fe-mech-h">The change</h3>
-              <span className="lab" id="fe-pair-lab">Screw-and-nut pair</span>
-              <span className="fe-seg" role="group" aria-labelledby="fe-pair-lab">
-                <button type="button" aria-pressed={pitch === 1.0} onClick={() => onPair(1.0)}>
-                  1.00 mm pair
-                </button>
-                <button type="button" aria-pressed={pitch === 1.25} onClick={() => onPair(1.25)}>
-                  1.25 mm pair
-                </button>
-              </span>
-              <label className="lab" htmlFor="fe-turns">
-                Turns <b ref={turnsValRef}>4.0</b>
-              </label>
-              <input
-                id="fe-turns"
-                type="range"
-                min={0}
-                max={8}
-                step={0.25}
-                value={turns}
-                onChange={(e) => onTurns(parseFloat(e.target.value))}
-              />
-              <dl className="fe-meas">
-                <div>
-                  <dt>Pen completed</dt>
-                  <dd ref={roDoneRef}>4.00 mm</dd>
-                </div>
-                <div>
-                  <dt>Final stroke</dt>
-                  <dd ref={roGapRef} className="warn">Gap remaining 1.00 mm</dd>
-                </div>
-              </dl>
-              <p className="fe-note">
-                The stroke needs 5.00 mm. Four turns of the matched 1.25 mm pair travel exactly
-                that — watch the pen close the corner.
-              </p>
-            </section>
+          <div className="fe-copy-block" hidden={chapter !== 2}>
+            <h1 className="fe-display fe-display-sm">{heading}</h1>
+            <p className="fe-lede">
+              {m.state === 'closed'
+                ? 'That last millimetre is the whole idea: change one part, and the travel, the fit and the consequence all change with it — measured before anything is cut.'
+                : m.state === 'past'
+                  ? 'Overtravel is a result too: the same arithmetic tells you the pen went 1.25 mm too far. In a real assembly, that is a collision — caught here, on paper.'
+                  : 'One millimetre short is also an answer. The measurement is exact, and the fix is a different part — not a different hope.'}
+            </p>
+            <div className="fe-cta-row">
+              {primaryCta}
+              <Link className="btn btn-secondary" to="/help">Help &amp; guides</Link>
+            </div>
+          </div>
 
-            <section className="fe-panel-sec" aria-labelledby="fe-view-h">
-              <h3 id="fe-view-h">View</h3>
-              <span className="fe-seg" role="group" aria-label="View mode">
-                <button type="button" aria-pressed={view === 'solid'} onClick={() => setView('solid')}>
-                  Solid
+          <div className="fe-chapter-foot">
+            <p className="fe-chapter-now" aria-hidden="true">
+              {CHAPTERS[chapter].no} — {CHAPTERS[chapter].word}
+            </p>
+            <nav className="fe-chapter-jumps" aria-label="Chapters">
+              {CHAPTERS.map((c, i) => (
+                <button
+                  key={c.p}
+                  type="button"
+                  className={i === chapter ? 'is-now' : undefined}
+                  aria-current={i === chapter ? 'true' : undefined}
+                  onClick={() => scrollToProgress(c.p)}
+                >
+                  {c.no} {c.word.replace('The ', '')}
                 </button>
-                <button type="button" aria-pressed={view === 'wireframe'} onClick={() => setView('wireframe')}>
-                  Wire
-                </button>
-                <button type="button" aria-pressed={view === 'section'} onClick={() => setView('section')}>
-                  Section
-                </button>
-              </span>
-              <label className="lab" htmlFor="fe-explode">
-                Exploded view <b ref={explodeValRef}>auto</b>
-              </label>
-              <input
-                id="fe-explode"
-                ref={explodeRangeRef}
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                defaultValue={0}
-                onChange={(e) => onExplode(parseInt(e.target.value, 10))}
-              />
-              <label className="fe-switch">
-                <input type="checkbox" checked={annotations} onChange={(e) => onAnnotations(e.target.checked)} />
-                Dimensions
-              </label>
-            </section>
-          </aside>
-        ) : null}
+              ))}
+            </nav>
+          </div>
+        </div>
+
+        {/* ---- camera region ---- */}
+        <div className="fe-canvas-col">
+          <div className="fe-canvas-wrap" ref={wrapRef}>
+            {failed ? (
+              <FallbackStill pitch={pitch} turns={turns} replayId={fbReplay} />
+            ) : !ready ? (
+              <p className="fe-loading" role="status">Preparing the plotter…</p>
+            ) : null}
+            <div style={{ display: showAnnos ? '' : 'none' }} aria-hidden="true">
+              <div className="fe-anno" ref={annoPenRef}>Pen · on the ink</div>
+              <div className="fe-anno" ref={annoScrewRef}>
+                Lead screw · <b ref={annoScrewVRef}>1.00 mm fitted</b>
+              </div>
+              <div className="fe-anno" ref={annoNutRef}>Nut · matched pair</div>
+              <div className="fe-anno fe-dimline" ref={annoGapRef}>
+                Final stroke · <b ref={annoGapVRef}>1.00 mm short</b>
+              </div>
+            </div>
+            {orbitOn && !failed ? (
+              <p className="fe-orbit-hint">Free orbit on — drag to look around · <b>Esc</b> exits inspection</p>
+            ) : null}
+          </div>
+
+          {panelOpen ? (
+            <aside className="fe-panel" id="fe-panel" aria-label="Assembly inspection">
+              <div className="fe-panel-head">
+                <p>Inspect Assembly</p>
+                <button type="button" onClick={() => togglePanel(false)} aria-label="Close inspection">✕</button>
+              </div>
+
+              <section className="fe-panel-sec" aria-labelledby="fe-part-h">
+                <h2 id="fe-part-h">{inspected.name}</h2>
+                <p>{inspected.body}</p>
+                <p className="fe-spec" dangerouslySetInnerHTML={{ __html: inspected.specHtml }} />
+                <p className="fe-note">Click a component in the scene to inspect it.</p>
+              </section>
+
+              <section className="fe-panel-sec" aria-labelledby="fe-mech-h">
+                <h3 id="fe-mech-h">Measurement</h3>
+                <span className="lab" aria-hidden="true">
+                  Programme <b>{mm(pitch)} × {turnsLabel(turns)} turns</b>
+                </span>
+                <dl className="fe-meas">
+                  <div>
+                    <dt>Planned travel</dt>
+                    <dd>{mm(m.travelMm)}</dd>
+                  </div>
+                  <div>
+                    <dt>Instantaneous</dt>
+                    <dd ref={instantRef}>{mm(m.travelMm)}</dd>
+                  </div>
+                  <div>
+                    <dt>Signed remaining</dt>
+                    <dd className={m.state === 'short' ? 'warn' : undefined}>
+                      {m.state === 'short' ? `${mm(m.signedGapMm)} short` : m.state === 'past' ? `${mm(-m.signedGapMm)} past` : '0.00 mm · on target'}
+                    </dd>
+                  </div>
+                </dl>
+                <label className="lab" htmlFor="fe-turns">
+                  Turns <b>{turnsLabel(turns)}</b>
+                </label>
+                <input
+                  id="fe-turns"
+                  type="range"
+                  min={0}
+                  max={8}
+                  step={0.25}
+                  value={turns}
+                  onChange={(e) => onTurns(parseFloat(e.target.value))}
+                />
+                {turns !== 4 ? (
+                  <button type="button" className="fe-link-btn" onClick={() => onTurns(4)}>
+                    Return to four turns
+                  </button>
+                ) : null}
+                {overSheet ? (
+                  <p className="fe-note">
+                    At this travel the pen is drawn to the sheet edge; the measurement stays exact.
+                  </p>
+                ) : null}
+                {!failed ? (
+                  <p className="fe-note">
+                    Keep 1.00&nbsp;mm and turn five times, or fit the matched 1.25&nbsp;mm pair — the
+                    endpoint is the same, the drive is not.
+                  </p>
+                ) : null}
+              </section>
+
+              {!failed ? (
+                <section className="fe-panel-sec" aria-labelledby="fe-view-h">
+                  <h3 id="fe-view-h">View</h3>
+                  <span className="fe-seg" role="group" aria-label="View mode">
+                    <button type="button" aria-pressed={view === 'solid'} onClick={() => setView('solid')}>Solid</button>
+                    <button type="button" aria-pressed={view === 'wireframe'} onClick={() => setView('wireframe')}>Wire</button>
+                    <button type="button" aria-pressed={view === 'section'} onClick={() => setView('section')}>Section</button>
+                  </span>
+                  <label className="lab" htmlFor="fe-explode">
+                    Exploded view <b ref={explodeValRef}>auto</b>
+                  </label>
+                  <input
+                    id="fe-explode"
+                    ref={explodeRangeRef}
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    defaultValue={0}
+                    onChange={(e) => onExplode(parseInt(e.target.value, 10))}
+                  />
+                  <label className="fe-switch">
+                    <input type="checkbox" checked={annotations} onChange={(e) => setAnnotations(e.target.checked)} />
+                    Dimension labels
+                  </label>
+                  <label className="fe-switch">
+                    <input type="checkbox" checked={orbitOn} onChange={(e) => onOrbit(e.target.checked)} />
+                    Free orbit (drag + arrow keys)
+                  </label>
+                </section>
+              ) : null}
+            </aside>
+          ) : null}
+        </div>
+
+        {/* ---- the decision: in the page, outside the inspector ---- */}
+        <div className="fe-decision">
+          <span className="lab" id="fe-pair-lab">Matched pair · {turnsLabel(turns)} turns</span>
+          <span className="fe-seg" role="group" aria-labelledby="fe-pair-lab">
+            <button type="button" aria-pressed={pitch === 1.0} onClick={() => onPair(1.0)}>
+              1.00 mm pitch
+            </button>
+            <button type="button" aria-pressed={pitch === 1.25} onClick={() => onPair(1.25)}>
+              1.25 mm pitch
+            </button>
+          </span>
+          <button type="button" className="btn btn-primary fe-replay" onClick={handleReplay}>
+            Replay {turnsLabel(turns)} turns
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleReset}
+            disabled={pitch === 1 && turns === 4}
+          >
+            Reset
+          </button>
+          <p className="fe-result">
+            <b>{mm(m.travelMm)}</b> travelled
+            {turns !== 4 ? <span className="fe-result-prog"> ({mm(pitch)} × {turnsLabel(turns)})</span> : null}
+            {' · '}
+            {m.state === 'short' ? (
+              <span className="fe-warn">{mm(m.signedGapMm)} short</span>
+            ) : m.state === 'past' ? (
+              <span className="fe-past">{mm(-m.signedGapMm)} past target</span>
+            ) : (
+              <span className="fe-closed">corner closed</span>
+            )}
+          </p>
+          {overSheet ? (
+            <p className="fe-result-note">Pen drawn to the sheet edge at this travel; measurement exact.</p>
+          ) : null}
+          <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+          <button
+            type="button"
+            className="fe-inspect-btn"
+            ref={inspectBtnRef}
+            aria-expanded={panelOpen}
+            aria-controls="fe-panel"
+            onClick={() => togglePanel()}
+          >
+            <span className="fe-dot" aria-hidden="true" />
+            {panelOpen ? 'Close inspection' : 'Inspect Assembly'}
+          </button>
+        </div>
       </div>
     </div>
   );
