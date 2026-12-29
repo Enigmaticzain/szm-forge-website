@@ -54,6 +54,8 @@
   text-transform: uppercase; color: var(--fe-amber);
 }
 .fe-copy-block[hidden] { display: none; }
+.fe-copy-blocks { animation: fe-block-in 0.45s ease; }
+@keyframes fe-block-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .fe-display {
   font-family: var(--fe-type);
   font-weight: 600;
@@ -142,6 +144,39 @@
 .fe-anno b { color: var(--fe-amber-hi); font-weight: 500; }
 .fe-anno.fe-dimline { border-left-color: var(--fe-dim); color: var(--fe-dim); }
 .fe-anno.fe-dimline b { color: var(--fe-ivory); }
+
+/* dimension value riding the sheet (projected from the 3D dimension line) */
+.fe-dim-label {
+  position: absolute; z-index: 4; pointer-events: none;
+  transform: translate(-50%, -175%);
+  font-family: var(--fe-mono); font-weight: 600; font-size: 0.82rem; letter-spacing: 0.04em;
+  color: #9a5200;
+  background: rgba(239, 229, 207, 0.78);
+  padding: 0.12rem 0.4rem; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* travel ruler along the foot of the scene (decision + result chapters) */
+.fe-ruler {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6;
+  display: flex; align-items: flex-end; gap: 1rem;
+  padding: 0.6rem 1.1rem 0.55rem;
+  background: linear-gradient(to top, rgba(6, 7, 8, 0.94) 30%, rgba(6, 7, 8, 0));
+  opacity: 0; transition: opacity 0.45s ease;
+  pointer-events: none;
+}
+.fe-ruler.is-on { opacity: 1; }
+.fe-ruler-track {
+  position: relative; flex: 1; height: 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0, rgba(255, 255, 255, 0.4) 1px, transparent 1px, transparent 10%);
+  background-size: 100% 8px; background-position: bottom left; background-repeat: no-repeat;
+}
+.fe-ruler-fill { position: absolute; left: 0; bottom: -1px; height: 3px; width: 0; background: var(--fe-amber); }
+.fe-ruler-label {
+  font-family: var(--fe-mono); font-size: 0.72rem; letter-spacing: 0.08em;
+  color: var(--fe-steel); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
 
 /* ---------- the decision (normal flow, outside the inspector) ---------- */
 .fe-decision {
@@ -294,10 +329,57 @@
 .fe-final .fe-cta-row { margin-top: 2.6rem; }
 .fe-final .early-card { margin-top: 2.8rem; max-width: 640px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .fe-panel { animation: none; }
-  .fe-chapter-jumps button, .fe-inspect-btn { transition: none; }
+/* workshop study: Sketch → Solid → Fit crossfade over the plate drawing */
+.fe-plate-stage { position: relative; }
+.fe-plate-layer { transition: opacity 0.2s linear; }
+.fe-plate-layer.is-solid { position: absolute; inset: 0; pointer-events: none; }
+.fe-study { margin: 0 0 1.6rem; }
+.fe-study input[type="range"] { width: 100%; accent-color: var(--fe-amber); height: 2rem; display: block; margin: 0; }
+.fe-study-labels {
+  display: flex; justify-content: space-between; margin-top: 0.15rem;
+  font-family: var(--fe-mono); font-size: 0.72rem; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--fe-faint);
 }
+.fe-study-labels span[data-on="true"] { color: var(--fe-amber-hi); }
+.fe-steps li { opacity: 0.55; transition: opacity 0.3s ease; }
+.fe-steps li.is-now { opacity: 1; }
+.fe-steps li.is-now h3 { color: var(--fe-amber-hi); }
+
+/* releases: get the first build (underline form on graphite, drawing on paper) */
+.fe-release {
+  margin-top: 3rem;
+  display: grid; grid-template-columns: 1fr 1.05fr;
+  border: 1px solid var(--fe-line);
+  background: #0c0d0e;
+}
+.fe-release-copy { padding: 2.3rem 2.2rem; min-width: 0; }
+.fe-release-copy p { color: #9aa1a9; }
+.fe-release-copy .k { margin-bottom: 1rem; }
+.fe-release-form .field label { color: var(--fe-steel); }
+.fe-release-form .field input {
+  background: transparent; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 0; padding-left: 0; color: var(--fe-ivory);
+}
+.fe-release-form .field input:focus { border-bottom-color: var(--fe-amber); box-shadow: none; }
+.fe-release-form .checkbox-row label { color: var(--fe-dim); }
+.fe-release-form .checkbox-row input { accent-color: var(--fe-amber); width: 18px; height: 18px; flex: none; }
+.fe-release-form .btn-primary::after { content: " →"; margin-left: 0.5rem; }
+.fe-release-paper { background: var(--fe-paper); padding: 1.7rem; min-width: 0; }
+.fe-release-paper svg { display: block; width: 100%; height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fe-panel, .fe-copy-blocks { animation: none; }
+  .fe-chapter-jumps button, .fe-inspect-btn, .fe-ruler, .fe-plate-layer { transition: none; }
+}
+
+/* ivory primary on graphite (hero + closing calls to action); amber stays
+   reserved for the change itself and form submission */
+.fe-copy .btn-primary,
+.fe-final .fe-cta-row .btn-primary {
+  background: #ece1c8; border-color: #ece1c8; color: #17181a;
+}
+.fe-copy .btn-primary:hover,
+.fe-final .fe-cta-row .btn-primary:hover { background: #f7efdb; color: #17181a; }
 
 /* ---------- narrow: copy, then scene, then decision (650×575 & mobile) ---------- */
 @media (max-width: 900px) {
@@ -328,6 +410,8 @@
   .fe-result { font-size: 0.98rem; }
   .fe-inspect-btn { margin-left: 0; }
   .fe-example { grid-template-columns: 1fr; gap: 1.8rem; }
+  .fe-release { grid-template-columns: 1fr; }
+  .fe-release-copy { padding: 1.7rem 1.4rem; }
 }
 
 /* annotations would collide at phone widths — the DOM readout carries the same facts */
