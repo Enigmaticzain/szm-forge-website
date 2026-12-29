@@ -83,6 +83,7 @@ export function GuidePage() {
               </dl>
             </header>
 
+            <div className="mg-sheet">
             <h2 className="mg-sub">Procedure</h2>
             <ol className="mg-steps">
               {steps.map((step, i) => (
@@ -102,6 +103,7 @@ export function GuidePage() {
                 redacted details are always enough.
               </p>
             </aside>
+            </div>
 
             <nav className="mg-pager" aria-label="Previous and next sections">
               {prev ? (
