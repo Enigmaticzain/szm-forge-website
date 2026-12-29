@@ -9,6 +9,7 @@ import { DownloadPage } from './pages/DownloadPage';
 import { PricingPage } from './pages/PricingPage';
 import { HelpPage } from './pages/HelpPage';
 import { GuidePage } from './pages/GuidePage';
+import { WalkthroughPage } from './pages/WalkthroughPage';
 import { SupportPage } from './pages/SupportPage';
 import { EarlyAccessPage } from './pages/EarlyAccessPage';
 import { SignInPage } from './pages/SignInPage';
@@ -63,6 +64,7 @@ export function App() {
           <Route path="/download" element={<DownloadPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/help/walkthrough" element={<WalkthroughPage />} />
           <Route path="/help/:slug" element={<GuidePage />} />
           <Route path="/support" element={<SupportPage />} />
           <Route path="/early-access" element={<EarlyAccessPage />} />

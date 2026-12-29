@@ -1,16 +1,26 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
-import { ChapterMachine } from '../components/cinema/ChapterMachine';
-import { ChapterPrecision } from '../components/cinema/ChapterPrecision';
-import { ChapterMechanism } from '../components/cinema/ChapterMechanism';
-import { ChapterDecision } from '../components/cinema/ChapterDecision';
-import { ChapterDrawing } from '../components/cinema/ChapterDrawing';
-import { ChapterCreation } from '../components/cinema/ChapterCreation';
+import { ChapterImagine } from '../components/journey/ChapterImagine';
+import { ChapterDesign } from '../components/journey/ChapterDesign';
+import { ChapterAssembly } from '../components/journey/ChapterAssembly';
+import { ChapterSimulate } from '../components/journey/ChapterSimulate';
+import { ChapterIntelligence } from '../components/journey/ChapterIntelligence';
+import { ChapterCreation } from '../components/journey/ChapterCreation';
+import {
+  Closing,
+  ExploreApplications,
+  ExploreCapabilities,
+  ExploreDownload,
+  ExploreHelp,
+  ExplorePlans,
+} from '../components/journey/Explore';
+import '../styles/journey.css';
 
 /**
- * Six connected chapters following one millimetre: the machine, the error,
- * its mechanical cause, the decision that fixes it, the part it becomes and
- * the finished machine — ending in downloads, early access and support.
+ * The engineering journey: imagination → design → assembly → simulation →
+ * intelligence → creation, each chapter scrubbed by scroll, then the
+ * product, its applications, downloads, plans and help.
+ * The earlier pen-plotter chapters now live at /help/walkthrough.
  */
 export function HomePage() {
   const [releaseAvailable, setReleaseAvailable] = useState(false);
@@ -31,13 +41,19 @@ export function HomePage() {
   }, []);
 
   return (
-    <div className="cx">
-      <ChapterMachine releaseAvailable={releaseAvailable} />
-      <ChapterPrecision />
-      <ChapterMechanism />
-      <ChapterDecision />
-      <ChapterDrawing />
+    <div className="jx">
+      <ChapterImagine releaseAvailable={releaseAvailable} />
+      <ChapterDesign />
+      <ChapterAssembly />
+      <ChapterSimulate />
+      <ChapterIntelligence />
       <ChapterCreation releaseAvailable={releaseAvailable} />
+      <ExploreCapabilities />
+      <ExploreApplications />
+      <ExploreDownload releaseAvailable={releaseAvailable} />
+      <ExplorePlans />
+      <ExploreHelp />
+      <Closing releaseAvailable={releaseAvailable} />
     </div>
   );
 }

@@ -77,6 +77,23 @@ export function HelpPage() {
               </EmptyState>
             ) : (
               <ol className="mx-rows">
+                <li>
+                  <Link to="/help/walkthrough" className="mx-row">
+                    <span className="mx-row-no">00</span>
+                    <span className="mx-row-text">
+                      <span className="mx-row-title">Walkthrough: one millimetre on a pen plotter</span>
+                      <span className="mx-row-summary">
+                        Follow a single drawing error from symptom to mechanical cause, design decision and finished part.
+                      </span>
+                    </span>
+                    <span className="mx-row-meta">
+                      Lesson
+                      <span aria-hidden="true" className="mx-row-arrow">
+                        →
+                      </span>
+                    </span>
+                  </Link>
+                </li>
                 {guides.map((guide, i) => (
                   <li key={guide.slug}>
                     <Link
