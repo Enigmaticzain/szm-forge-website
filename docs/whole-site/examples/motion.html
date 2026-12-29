@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four turns · SZM Forge motion study</title>
+<style>
+  :root { color-scheme: dark; --ink:#f5f0e5; --muted:#c4c3bd; --amber:#ffb334; --line:#464643; }
+  * { box-sizing:border-box; }
+  body { background:#131415; color:var(--ink); padding:0; margin:0; font:16px/1.45 Arial, sans-serif; }
+  main { width:min(100%,1480px); min-height:100svh; margin:auto; padding:clamp(15px,3vw,52px); display:grid; grid-template-rows:auto 1fr auto; }
+  header,footer { display:flex; justify-content:space-between; align-items:center; gap:14px; }
+  header { padding-bottom:15px; border-bottom:1px solid var(--line); }
+  strong { display:flex; align-items:center; gap:10px; font-size:clamp(17px,2vw,25px); letter-spacing:-.045em; }
+  strong svg { height:1.15em; width:1.15em; }
+  small,output,footer,.tag { font:clamp(11px,1.05vw,15px)/1.3 "DejaVu Sans Mono",monospace; letter-spacing:.02em; }
+  small,footer { color:var(--muted); }
+  .tag { color:var(--amber); letter-spacing:.09em; text-transform:uppercase; }
+  article { display:grid; grid-template-columns:34% 1fr; grid-template-areas:"copy art" "inputs art"; align-content:center; gap:24px 3%; padding:3vw 0; }
+  section { grid-area:copy; }
+  h1 { font:600 clamp(42px,5vw,70px)/.98 Arial,sans-serif; letter-spacing:-.063em; margin:.3em 0 .25em; min-height:1.96em; text-wrap:balance; }
+  p { margin:0; color:var(--muted); max-width:35ch; min-height:4.4em; font-size:clamp(16px,1.34vw,20px); text-wrap:pretty; }
+  #diagram { grid-area:art; align-self:center; width:100%; display:block; }
+  #inputs { grid-area:inputs; display:grid; gap:14px; align-content:end; }
+  .controls { display:flex; gap:7px; flex-wrap:wrap; }
+  button { border:1px solid #6a6965; color:var(--ink); background:transparent; padding:11px 14px; min-height:44px; font:600 15px Arial,sans-serif; cursor:pointer; }
+  button[aria-pressed=true] { border-color:var(--amber); color:var(--amber); background:#29231a; }
+  button:hover { border-color:var(--ink); }
+  button:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+  #play { color:#151515; background:var(--amber); border-color:var(--amber); }
+  #play:hover { background:#ffc965; }
+  output { display:block; color:var(--ink); font-variant-numeric:tabular-nums; }
+  footer { border-top:1px solid var(--line); padding-top:16px; }
+  #reading { font-size:clamp(14px,1.5vw,22px); color:var(--amber); white-space:nowrap; }
+  #diagram text { fill:var(--ink); font:24px Arial,sans-serif; }
+  #diagram .number { font:22px "DejaVu Sans Mono",monospace; }
+  #diagram .onpaper { fill:#332f27; }
+  @media(max-width:930px){
+    main { max-width:750px; }
+    article {grid-template-columns:1fr; grid-template-areas:"copy" "art" "inputs"; gap:10px; padding:16px 0;}
+    h1 {min-height:auto; font-size:clamp(30px,6.2vw,47px); margin:.18em 0;}
+    p {max-width:none; min-height:2.9em;}
+    #diagram {max-height:47svh; min-height:195px;}
+    #inputs {display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;}
+    button {padding:10px 12px;}
+    header {padding-bottom:10px;}
+    footer {padding-top:10px;}
+  }
+  @media(max-width:570px){
+    #inputs {display:grid; grid-template-columns:1fr;}
+    .controls button {flex:1;}
+    .controls {gap:8px;}
+    #diagram text {font-size:29px;}
+    #diagram .number {font-size:27px;}
+    footer {flex-wrap:wrap; justify-content:center; gap:8px;}
+    #diagram { min-height:0; }
+    h1 {font-size:clamp(26px,7.4vw,40px);}
+    header small {max-width:15ch; text-align:right;}
+  }
+  @media(max-height:610px) and (min-width:571px) and (max-width:930px){
+    main {padding:12px 18px;} #diagram {max-height:45svh;}
+    article {padding:10px 0;gap:6px;} .tag {display:none;}
+    h1 {font-size:32px;} p {min-height:2.8em;font-size:15px;}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <strong><svg aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" fill="#ffb334" rx="4"/><path d="M7 9h18 M7 16h12 M7 23h18" stroke="#131415" stroke-width="3"/></svg>SZM Forge</strong>
+    <small>Motion study · Section A–A</small>
+  </header>
+  <article>
+    <section>
+      <div class="tag">LM–01 &nbsp; / &nbsp; Linear drive</div>
+      <h1 id="title">One millimetre short.</h1>
+      <p id="caption" aria-live="polite"></p>
+    </section>
+    <svg id="diagram" viewBox="0 0 800 464" role="img" aria-labelledby="drawingTitle drawingDescription">
+      <title id="drawingTitle">Section through the drive and pen</title>
+      <desc id="drawingDescription">A rotating screw advances a guided bronze nut. The attached pen draws toward a fixed target five millimetres away.</desc>
+      <defs>
+        <pattern id="bronze" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(34)">
+          <rect width="11" height="11" fill="#92571e"/><path d="M0 0V11" stroke="#e9ae5f" stroke-width="3"/>
+        </pattern>
+        <pattern id="steel" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)">
+          <rect width="9" height="9" fill="#596065"/><path d="M0 0V9" stroke="#9da5a9" stroke-width="2"/>
+        </pattern>
+        <clipPath id="rod"><path d="M119 131H775V239H119Z"/></clipPath>
+      </defs>
+      <path d="M119 56H775V79H119Z" fill="#303538" stroke="#c9cdd1" stroke-width="1.6"/>
+      <path d="M119 64H775" stroke="#a7afb1"/>
+      <path d="M74 185H790" stroke="#bbbcb9" stroke-width="2" stroke-dasharray="20 5 4 5"/>
+      <g clip-path="url(#rod)">
+        <path id="shaft" fill="url(#steel)" stroke="#f3f2ec" stroke-width="2"/>
+      </g>
+      <path d="M119 184H775" stroke="#202329" stroke-width="2" stroke-dasharray="26 6 4 6"/>
+      <g transform="translate(72 185)">
+        <circle r="58" fill="#1d2022" stroke="#c3c5c1" stroke-width="2"/>
+        <circle r="44" fill="none" stroke="#767e83" stroke-width="2"/>
+        <g id="wheel">
+          <path d="M0-44V44M-44 0H44" stroke="#838b8e" stroke-width="5"/>
+          <circle r="15" fill="#222427" stroke="#e2e0d9" stroke-width="2"/>
+          <circle cy="-44" r="7" fill="#ffb334"/>
+        </g>
+        <path d="M-6-73H6L0-63Z" fill="#ffb334"/>
+      </g>
+      <text x="12" y="282" class="number" id="turns"></text>
+      <path d="M0 364H800V464H0Z" fill="#eee8da"/>
+      <path d="M570 365V394" stroke="#26251f" stroke-width="4"/>
+      <path d="M280 394H570" stroke="#9b8f76" stroke-width="1.5" stroke-dasharray="5 5"/>
+      <path id="ink" stroke="#171814" stroke-width="4.5" fill="none"/>
+      <g id="marks" stroke="#8e826b" stroke-width="1.4"></g>
+      <text x="280" y="450" text-anchor="middle" class="number onpaper">0</text>
+      <text x="570" y="450" text-anchor="middle" class="number onpaper">5 mm</text>
+      <path id="gap" stroke="#aa5800" stroke-width="3" fill="none"/>
+      <g id="carriage">
+        <path d="M-129 91V46H129V91L115 105H-115Z" fill="#282b2c" stroke="#c6c7c3" stroke-width="2"/>
+        <path d="M-105 60H105V78H-105Z" fill="#54595d" stroke="#d5d7d2"/>
+        <path id="nut" fill="url(#bronze)" stroke="#f6bb72" stroke-width="2"/>
+        <path d="M-115 265H115L128 278V298H-128V278Z" fill="#363b3d" stroke="#b9bdbf" stroke-width="2"/>
+        <path d="M-21 298H21V337L6 365V382L0 394L-6 382V365L-21 337Z" stroke="#c5cacd" fill="#1b1e20" stroke-width="2"/>
+        <path d="M-21 317H21M-21 324H21M-21 331H21" stroke="#e0dfd9" stroke-width="2"/>
+        <path d="M-7 368H7V382L0 394L-7 382Z" fill="#16181a"/>
+        <path d="M-60 122L-112 21H-138" fill="none" stroke="#ffbc4b" stroke-width="2"/>
+        <circle cx="-60" cy="122" r="5" fill="#ffcb74"/>
+        <text x="-147" y="30" text-anchor="end">Nut</text>
+      </g>
+      <path d="M714 211L747 284V299" fill="none" stroke="#ffb334" stroke-width="2"/>
+      <circle cx="714" cy="211" r="5" fill="#ffb334"/>
+      <text x="786" y="334" text-anchor="end">Screw</text>
+    </svg>
+    <div id="inputs">
+      <div class="controls" role="group" aria-label="Matched pitch">
+        <button id="fine" aria-pressed="true">1.00 mm pitch</button>
+        <button id="coarse" aria-pressed="false">1.25 mm pitch</button>
+      </div>
+      <div class="controls">
+        <button id="one">Turn once</button>
+        <button id="play">Replay 4 turns</button>
+      </div>
+    </div>
+  </article>
+  <footer>
+    <span>Illustrative section · timing reference</span>
+    <output id="reading" aria-live="off"></output>
+  </footer>
+</main>
+<script>
+  'use strict'
+  const element = id => document.getElementById(id)
+  const attr = (id, key, value) => element(id).setAttribute(key, value)
+  const words = (id, value) => { element(id).textContent = value }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const px = 58
+  const origin = 280
+  const goal = 5
+  let pitch = 1, animation = 0
+  for (let i = 0; i <= 20; i++) {
+    const x = origin + i * px / 4
+    const mark = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    mark.setAttribute('d', 'M'+x+' 403v'+(i%4===0?17:7))
+    element('marks').append(mark)
+  }
+  // Longitudinal thread section. The far flank across the axis is half a pitch out of phase.
+  function contour(start, end, side) {
+    const step = px * pitch
+    const phase = side > 0 ? .5 : 0
+    const samples = [start, end]
+    for (let n = Math.floor(start/step)-1; n <= Math.ceil(end/step)+1; n++) {
+      for (const k of [.15,.35,.65,.85]) {
+        const x = (n+k+phase)*step
+        if (x > start && x < end) samples.push(x)
+      }
+    }
+    return samples.sort((a,b)=>a-b).map(x => {
+      const u = x/step - phase
+      const rise = Math.min(1, Math.max(0,(Math.abs(u-Math.round(u))-.15)/.2))
+      return [x,185+side*(24+16*rise)]
+    })
+  }
+  const path = points => 'M'+points.map(p=>p.join(',')).join('L')+'Z'
+  function build() {
+    attr('shaft','d',path([...contour(-300,600,-1),...contour(-300,600,1).reverse()]))
+    attr('nut','d',[-1,1].map(side => {
+      const inner = contour(-112,112,side).map(([x,y])=>[x,y+side*4])
+      return path([...inner,[112,185+side*80],[-112,185+side*80]])
+    }).join(''))
+  }
+  function draw(turns) {
+    const travel = turns*pitch
+    const x = origin + travel*px
+    // The axial envelope stays fixed. Only the phase of the rotating thread changes.
+    attr('shaft','transform','translate('+(origin+(turns%1)*px*pitch)+' 0)')
+    attr('carriage','transform','translate('+x+' 0)')
+    attr('wheel','transform','rotate('+(-360*turns)+')')
+    attr('ink','d','M155 365V394H'+x)
+    attr('gap','d',travel<goal?'M'+x+' 387V401M'+x+' 394H570M570 387V401':'')
+    const floorHundredth = n => (Math.floor(n*100)/100).toFixed(2)
+    words('turns',floorHundredth(turns)+' rev')
+    words('reading',floorHundredth(travel)+' mm travelled')
+  }
+  function finish(count) {
+    const travel = count*pitch
+    draw(count)
+    if (count===1) {
+      words('title','One full turn.')
+      words('caption','The nut and pen moved '+travel.toFixed(2)+' mm. Run four turns to compare the two pitches.')
+    } else if (travel===goal) {
+      words('title','The corner closes.')
+      words('caption','Four turns moved the pen 5.00 mm. The ink reaches the corner.')
+    } else {
+      words('title','One millimetre short.')
+      words('caption','Four turns moved the pen 4.00 mm. The corner is 5.00 mm from the start.')
+    }
+  }
+  function run(count) {
+    cancelAnimationFrame(animation)
+    if (reduced.matches) return finish(count)
+    const start = performance.now()
+    const duration = count===1?1750:3650
+    draw(0)
+    words('title','The screw turns.')
+    words('caption','Watch the amber dot. Each revolution moves the nut '+pitch.toFixed(2)+' mm along the guide.')
+    let changed = false
+    function tick(now) {
+      const t = Math.max(0,(now-start)/duration)
+      if (t>=1 || reduced.matches) return finish(count)
+      if (count===4 && t>=.46 && !changed) {
+        changed = true
+        words('title','The pen follows.')
+        words('caption','The nut carries the pen. Watch the distance to the corner shrink.')
+      }
+      draw(count*t*t*(3-2*t))
+      animation = requestAnimationFrame(tick)
+    }
+    animation = requestAnimationFrame(tick)
+  }
+  function choose(value) {
+    pitch=value
+    attr('fine','aria-pressed',value===1)
+    attr('coarse','aria-pressed',value===1.25)
+    build()
+    run(4)
+  }
+  element('fine').onclick=()=>choose(1)
+  element('coarse').onclick=()=>choose(1.25)
+  element('one').onclick=()=>run(1)
+  element('play').onclick=()=>run(4)
+  build()
+  finish(4)
+</script>
+</body>
+</html>
