@@ -1,4 +1,4 @@
-# SZM Forge website
+# szm-forge-website
 
 The international website and customer portal for [SZM Forge](https://github.com/Enigmaticzain/szm_forge). The planned domain is `szmforge.com`.
 
