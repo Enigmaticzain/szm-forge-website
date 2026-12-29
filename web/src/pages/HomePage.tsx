@@ -18,31 +18,26 @@ const PORTAL_ROUTES = [
   {
     label: 'Download',
     href: '/download',
-    route: '/download',
     detail: 'Approved builds with checksums, requirements and release notes.',
   },
   {
     label: 'Pricing',
     href: '/pricing',
-    route: '/pricing',
     detail: 'Plans, shown honestly — paid subscriptions open only when the seller and tax arrangements are confirmed.',
   },
   {
     label: 'Documentation',
     href: '/help',
-    route: '/help',
     detail: 'Guides for installing, your first project, updates, activation and billing.',
   },
   {
     label: 'Account',
     href: '/account',
-    route: '/account',
     detail: 'Your plan, invoices, payment method, profile and tickets.',
   },
   {
     label: 'Support',
     href: '/support',
-    route: '/support',
     detail: 'Ask us a question — signed in or as a guest — and follow the ticket by email.',
   },
 ] as const;
@@ -50,17 +45,14 @@ const PORTAL_ROUTES = [
 const STATUS_ROWS = [
   {
     label: 'Available',
-    code: 'TODAY',
     detail: 'Local design workspace, approved downloads and written guides.',
   },
   {
     label: 'Experimental',
-    code: 'IN DEVELOPMENT',
     detail: 'The parameter playground and parametric part libraries — changing as we learn.',
   },
   {
     label: 'Planned',
-    code: 'NOT YET',
     detail: 'Team workspaces and cloud sync are planned, not built — labelled as such until they ship.',
   },
 ] as const;
@@ -103,7 +95,6 @@ export function HomePage() {
                   <Link className="r" to={r.href}>
                     {r.label}
                   </Link>
-                  <code>{r.route}</code>
                   <span className="d">{r.detail}</span>
                 </li>
               ))}
@@ -122,7 +113,6 @@ export function HomePage() {
                   <Link className="r" to="/product">
                     {r.label}
                   </Link>
-                  <code>{r.code}</code>
                   <span className="d">{r.detail}</span>
                 </li>
               ))}

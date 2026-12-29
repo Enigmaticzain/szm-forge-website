@@ -87,8 +87,7 @@ export function SignUpPage() {
           />
         </Field>
         <p className="fine-print">
-          We&apos;ll email a verification link to confirm this address. In local development that
-          email is captured in the sandbox outbox instead of being sent.
+          We&apos;ll email a verification link to confirm this address — follow it to finish setting up your account.
         </p>
         <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? 'Creating account…' : 'Create account'}

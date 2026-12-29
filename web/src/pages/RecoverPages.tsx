@@ -40,8 +40,7 @@ export function ForgotPasswordPage() {
       />
       {sent ? (
         <Alert tone="success" title="Check your inbox">
-          If an account exists for <strong>{email}</strong>, a reset link is on its way. In local
-          development, look in the email sandbox outbox.
+          If an account exists for <strong>{email}</strong>, a reset link is on its way. It is valid for one hour.
         </Alert>
       ) : (
         <form className="card stack" onSubmit={onSubmit} noValidate>

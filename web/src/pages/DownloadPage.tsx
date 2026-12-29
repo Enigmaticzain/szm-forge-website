@@ -168,8 +168,7 @@ export function DownloadPage() {
         <section className="section card" aria-labelledby="no-build-title">
           <h2 id="no-build-title">No approved build is published yet</h2>
           <p>
-            We only list builds the owner has approved for public release — never private CI
-            artifacts. When the first approved build is published it will appear here with
+            We only list builds approved for public release. When the first approved build is published it will appear here with
             checksums, requirements and release notes. Join early access to be notified.
           </p>
         </section>

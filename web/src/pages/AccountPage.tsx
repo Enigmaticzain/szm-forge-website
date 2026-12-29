@@ -186,7 +186,7 @@ export function AccountPage() {
         <Alert tone="warning" title="Email not verified yet">
           <p>
             We sent a verification link to {account.user.email}.{' '}
-            {resent ? 'A new link is on its way (check the sandbox outbox in local development).' : ''}
+            {resent ? 'A new link is on its way.' : ''}
           </p>
           <button
             type="button"
