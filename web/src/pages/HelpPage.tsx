@@ -9,7 +9,6 @@ import { Callout, Frame } from '../components/cinema/Frame';
 
 export function HelpPage() {
   const [query, setQuery] = useState('');
-  const [hovered, setHovered] = useState<number | null>(null);
   const guides = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return HELP_GUIDES;
@@ -99,10 +98,6 @@ export function HelpPage() {
                     <Link
                       to={`/help/${guide.slug}`}
                       className="mx-row"
-                      onMouseEnter={() => setHovered(i)}
-                      onFocus={() => setHovered(i)}
-                      onMouseLeave={() => setHovered(null)}
-                      onBlur={() => setHovered(null)}
                     >
                       <span className="mx-row-no">{String(i + 1).padStart(2, '0')}</span>
                       <span className="mx-row-text">
@@ -127,8 +122,8 @@ export function HelpPage() {
               <PlateLineDrawing />
             </div>
             <figcaption>
-              <span>Fig. {hovered === null ? '1' : String(hovered + 1)}</span>
-              <span>Carriage plate, LM-01 — workshop drawing created for this site, not a product screenshot.</span>
+              <span>Fig. 1</span>
+              <span>Carriage plate LM-01 — plan, front and isometric views. Workshop drawing created for this site, not a product screenshot.</span>
             </figcaption>
           </figure>
         </div>
