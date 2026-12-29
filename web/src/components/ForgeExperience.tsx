@@ -534,8 +534,8 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
   const annoScrewRef = useRef<HTMLDivElement>(null);
   const annoScrewVRef = useRef<HTMLElement>(null);
   const annoNutRef = useRef<HTMLDivElement>(null);
-  const annoGapRef = useRef<HTMLDivElement>(null);
-  const annoGapVRef = useRef<HTMLElement>(null);
+  const dimLabelRef = useRef<HTMLDivElement>(null);
+  const rulerFillRef = useRef<HTMLDivElement>(null);
 
   const m = measure(pitch, turns);
 
@@ -698,6 +698,7 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
       bluedSteel: new THREE.MeshPhysicalMaterial({ color: 0x2b3038, metalness: 0.9, roughness: 0.32, envMapIntensity: 0.95 }),
       carbon: new THREE.MeshPhysicalMaterial({ map: carbonTexture(), color: 0xffffff, metalness: 0.15, roughness: 0.44, clearcoat: 0.65, clearcoatRoughness: 0.38, envMapIntensity: 0.85 }),
       amber: new THREE.MeshPhysicalMaterial({ color: 0xd9821e, metalness: 0.6, roughness: 0.34, envMapIntensity: 1.0 }),
+      brass: new THREE.MeshPhysicalMaterial({ color: 0xb08a4e, metalness: 1.0, roughness: 0.38, envMapIntensity: 1.1 }),
       polymer: new THREE.MeshStandardMaterial({ color: 0x17181a, metalness: 0.15, roughness: 0.55 }),
       black: new THREE.MeshStandardMaterial({ color: 0x101112, metalness: 0.3, roughness: 0.65 }),
     };
@@ -1066,10 +1067,14 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
     const sliderShoe = rbox(0.72, 0.24, 0.34, MAT.titanium, 0.05);
     sliderShoe.position.set(0, 0.84, 0.08);
     carriageG.add(sliderShoe);
-    const nutRing = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.075, 14, 36), MAT.amber));
+    const nutRing = shadowed(new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.075, 14, 36), MAT.brass));
     nutRing.rotation.y = Math.PI / 2;
     nutRing.position.set(0.18, 0.18, 0.42);
     carriageG.add(nutRing);
+    /* brass nut body riding the screw (visible in macro and section views) */
+    const nutBody = cylX(0.175, 0.38, MAT.brass, 28);
+    nutBody.position.set(0.18, 0.18, 0.42);
+    carriageG.add(nutBody);
     carriageG.add(
       barBetween(new THREE.Vector3(0, 0.3, 0.42), new THREE.Vector3(0, -0.08, -0.14), 0.06, MAT.bluedSteel),
     );
@@ -1474,16 +1479,44 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
         setReady(true);
       }
 
-      if (live.current.panelOpen && live.current.annotations) {
-        project(annoPenRef.current, penX, -0.15, 0);
-        project(annoScrewRef.current, -1.6, 0.55, 0.42 + 1.05 * e);
-        project(annoNutRef.current, penX + 0.55, 0.45, 0.42 + 1.6 * e);
-        project(annoGapRef.current, (penX + cornerX) / 2, -0.82, 0.05);
-        if (annoScrewVRef.current) annoScrewVRef.current.textContent = mm(live.current.pitch) + ' fitted';
-        if (annoGapVRef.current) {
-          annoGapVRef.current.textContent =
-            Math.abs(displayGap) <= 0.02 ? 'on target' : displayGap > 0 ? mm(displayGap) + ' gap' : mm(-displayGap) + ' past';
+      /* on-paper dimension label: rides the 3D dimension line whenever the
+       * pen is not on target, so the measurement reads on the sheet itself */
+      const dimLabel = dimLabelRef.current;
+      if (dimLabel) {
+        if (dimLine.visible) {
+          project(dimLabel, (penX + cornerX) / 2, -0.8, 0.1);
+          const txt = displayGap > 0 ? mm(displayGap) : `${mm(-displayGap)} past`;
+          if (dimLabel.textContent !== txt) dimLabel.textContent = txt;
+        } else {
+          dimLabel.style.display = 'none';
         }
+      }
+
+      /* ruler fill tracks instantaneous travel against the 5.00 mm target */
+      const rulerFill = rulerFillRef.current;
+      if (rulerFill) {
+        const pct = THREE.MathUtils.clamp(drawn / TARGET_MM, 0, 1) * 100;
+        rulerFill.style.width = pct.toFixed(2) + '%';
+        const past = drawn > TARGET_MM ? '1' : '';
+        if (rulerFill.dataset.past !== past) {
+          rulerFill.dataset.past = past;
+          rulerFill.style.backgroundColor = past ? '#9db4cc' : '#e8930c';
+        }
+      }
+
+      /* part labels: screw + nut also appear in the decision chapter;
+       * the pen label stays an inspector-only detail */
+      const panelMode = live.current.panelOpen && live.current.annotations;
+      const labelMode = panelMode || lastChapterRef.current >= 1;
+      if (labelMode) {
+        project(annoScrewRef.current, -1.6, 0.55, 0.42 + 1.05 * e);
+        project(annoNutRef.current, penX + 0.62, 0.5, 0.42 + 1.6 * e);
+        if (annoScrewVRef.current) annoScrewVRef.current.textContent = mm(live.current.pitch) + ' fitted';
+      }
+      if (panelMode) {
+        project(annoPenRef.current, penX, -0.15, 0);
+      } else if (annoPenRef.current) {
+        annoPenRef.current.style.display = 'none';
       }
     }
     raf = requestAnimationFrame(frame);
@@ -1531,7 +1564,7 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
   }, []);
 
   const inspected = inspect ?? defaultInspect(pitch, turns);
-  const showAnnos = panelOpen && annotations;
+  const showAnnos = (panelOpen && annotations) || chapter >= 1;
   const overSheet = m.travelMm > SHEET_TRAVEL_LIMIT;
 
   const primaryCta = releaseAvailable ? (
@@ -1562,6 +1595,7 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
         <div className="fe-copy">
           <p className="fe-eyebrow">Desktop engineering software</p>
 
+          <div className="fe-copy-blocks" key={chapter}>
           <div className="fe-copy-block" hidden={chapter !== 0}>
             <h1 className="fe-display">{heading}</h1>
             <p className="fe-lede">
@@ -1602,6 +1636,7 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
               <Link className="btn btn-secondary" to="/help">Help &amp; guides</Link>
             </div>
           </div>
+          </div>
 
           <div className="fe-chapter-foot">
             <p className="fe-chapter-now" aria-hidden="true">
@@ -1637,14 +1672,21 @@ export function ForgeExperience({ releaseAvailable = false }: { releaseAvailable
                 Lead screw · <b ref={annoScrewVRef}>1.00 mm fitted</b>
               </div>
               <div className="fe-anno" ref={annoNutRef}>Nut · matched pair</div>
-              <div className="fe-anno fe-dimline" ref={annoGapRef}>
-                Final stroke · <b ref={annoGapVRef}>1.00 mm short</b>
-              </div>
             </div>
+            <div className="fe-dim-label" ref={dimLabelRef} aria-hidden="true" style={{ display: 'none' }} />
             {orbitOn && !failed ? (
               <p className="fe-orbit-hint">Free orbit on — drag to look around · <b>Esc</b> exits inspection</p>
             ) : null}
           </div>
+
+          {!failed ? (
+            <div className={`fe-ruler${chapter >= 1 ? ' is-on' : ''}`} aria-hidden="true">
+              <div className="fe-ruler-track">
+                <div className="fe-ruler-fill" ref={rulerFillRef} />
+              </div>
+              <span className="fe-ruler-label">{mm(pitch)} / turn</span>
+            </div>
+          ) : null}
 
           {panelOpen ? (
             <aside className="fe-panel" id="fe-panel" aria-label="Assembly inspection">

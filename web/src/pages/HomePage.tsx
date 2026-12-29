@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { EarlyAccessForm } from '../components/EarlyAccessForm';
+import { PlateLineDrawing, PlateSolidDrawing } from '../components/PlateArtwork';
 import '../styles/forge.css';
 
 /**
@@ -16,61 +17,66 @@ const ForgeExperience = lazy(() =>
 );
 
 /**
- * A truthful, labelled workshop drawing — never a simulated screenshot.
- * The plate the LM-01 carriage rides on; the 5.00 mm guide edge is the same
- * distance the pen travelled above.
+ * Side-elevation workshop drawing of the carriage and lead screw, with the
+ * 5.00 mm final dimension marked — a labelled illustration created for this
+ * demonstration, never a simulated screenshot.
  */
-function CarriagePlateDrawing() {
+function ScrewDrawing() {
   const ink = '#2a2620';
   const faint = '#7a6f57';
+  const guide = '#a85b06';
+  const thread = Array.from({ length: 22 }, (_, i) => {
+    const x = 300 + i * 9.5;
+    return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${i % 2 === 0 ? 176 : 194}`;
+  }).join(' ');
   return (
-    <svg viewBox="0 0 560 380" role="img" aria-label="Workshop drawing of the LM-01 carriage plate with a 5.00 mm guide edge dimension">
-      {/* plate outline */}
-      <rect x="70" y="60" width="420" height="210" fill="#f4ecd8" stroke={ink} strokeWidth="2.5" />
-      {/* corner holes */}
+    <svg viewBox="0 0 560 380" role="img" aria-label="Workshop drawing of the carriage and lead screw with the 5.00 millimetre final dimension">
+      <line x1="24" y1="185" x2="545" y2="185" stroke={faint} strokeWidth="1.1" strokeDasharray="14 6 3 6" />
+      {/* end support */}
+      <rect x="52" y="128" width="38" height="114" fill="none" stroke={ink} strokeWidth="2" />
+      <line x1="62" y1="128" x2="80" y2="148" stroke={faint} strokeWidth="1" />
+      <line x1="62" y1="154" x2="80" y2="174" stroke={faint} strokeWidth="1" />
+      <line x1="62" y1="180" x2="80" y2="200" stroke={faint} strokeWidth="1" />
+      <line x1="62" y1="206" x2="80" y2="226" stroke={faint} strokeWidth="1" />
+      {/* carriage block */}
+      <rect x="96" y="110" width="204" height="132" fill="none" stroke={ink} strokeWidth="2.4" />
+      <rect x="118" y="140" width="160" height="62" fill="none" stroke={ink} strokeWidth="1.5" />
+      {/* nut around the screw */}
+      <rect x="152" y="166" width="82" height="38" fill="none" stroke={guide} strokeWidth="2.2" />
+      {/* screw shaft + thread */}
+      <line x1="90" y1="185" x2="522" y2="185" stroke={ink} strokeWidth="2" />
+      <path d={thread} fill="none" stroke={ink} strokeWidth="1.6" />
+      <path d="M298,176 L298,194 M508,176 L508,194" stroke={ink} strokeWidth="1.6" />
+      {/* bearing screws */}
       {[
-        [100, 90],
-        [460, 90],
-        [100, 240],
-        [460, 240],
+        [150, 126],
+        [256, 126],
+        [150, 228],
+        [256, 228],
       ].map(([cx, cy]) => (
-        <g key={`${cx}-${cy}`}>
-          <circle cx={cx} cy={cy} r="13" fill="none" stroke={ink} strokeWidth="2" />
-          <circle cx={cx} cy={cy} r="6.5" fill="none" stroke={ink} strokeWidth="1.6" />
+        <g key={`${cx}-${cy}`} stroke={ink} fill="none">
+          <circle cx={cx} cy={cy} r="12" strokeWidth="1.7" />
+          <circle cx={cx} cy={cy} r="5" strokeWidth="1.3" />
+          <line x1={cx - 17} y1={cy} x2={cx - 12} y2={cy} strokeWidth="1" stroke={faint} />
+          <line x1={cx + 12} y1={cy} x2={cx + 17} y2={cy} strokeWidth="1" stroke={faint} />
         </g>
       ))}
-      {/* centre slot */}
-      <rect x="180" y="143" width="200" height="44" rx="22" fill="none" stroke={ink} strokeWidth="2" />
-      <line x1="202" y1="165" x2="358" y2="165" stroke={faint} strokeWidth="1.4" strokeDasharray="6 5" />
-      {/* guide edge, highlighted */}
-      <line x1="70" y1="270" x2="490" y2="270" stroke="#8a4d00" strokeWidth="4" />
-      {/* 5.00 mm guide dimension */}
-      <g stroke="#8a4d00" strokeWidth="1.8">
-        <line x1="418" y1="282" x2="490" y2="282" />
-        <line x1="418" y1="276" x2="418" y2="288" />
-        <line x1="490" y1="276" x2="490" y2="288" />
+      {/* target line + nib */}
+      <line x1="292" y1="118" x2="292" y2="252" stroke={faint} strokeWidth="1.3" strokeDasharray="6 5" />
+      <polygon points="284,238 300,238 292,264" fill={ink} />
+      {/* 5.00 mm dimension */}
+      <g stroke={guide} strokeWidth="1.8">
+        <line x1="234" y1="244" x2="234" y2="290" />
+        <line x1="292" y2="290" x2="292" y1="244" />
+        <line x1="234" y1="284" x2="292" y2="284" />
+        <line x1="234" y1="278" x2="234" y2="290" />
+        <line x1="292" y1="278" x2="292" y2="290" />
       </g>
-      <text x="454" y="306" textAnchor="middle" fill="#8a4d00" fontSize="17" fontFamily="'IBM Plex Mono', monospace">
-        5.00 mm guide
+      <text x="263" y="272" textAnchor="middle" fill={guide} fontSize="17" fontFamily="'IBM Plex Mono', monospace">
+        5.00 mm
       </text>
-      {/* overall width dimension */}
-      <g stroke={faint} strokeWidth="1.4">
-        <line x1="70" y1="322" x2="490" y2="322" />
-        <line x1="70" y1="316" x2="70" y2="328" />
-        <line x1="490" y1="316" x2="490" y2="328" />
-      </g>
-      <text x="280" y="344" textAnchor="middle" fill={faint} fontSize="15" fontFamily="'IBM Plex Mono', monospace">
-        84.00
-      </text>
-      {/* title block */}
-      <g>
-        <rect x="330" y="60" width="160" height="62" fill="none" stroke={ink} strokeWidth="1.8" />
-        <line x1="330" y1="91" x2="490" y2="91" stroke={ink} strokeWidth="1.2" />
-        <text x="340" y="80" fill={ink} fontSize="13" fontFamily="'IBM Plex Mono', monospace">SZM FORGE · WORKSHOP DRAWING</text>
-        <text x="340" y="111" fill={ink} fontSize="13" fontFamily="'IBM Plex Mono', monospace">PLATE, CARRIAGE LM-01</text>
-      </g>
-      <text x="70" y="366" fill={faint} fontSize="13" fontFamily="'IBM Plex Mono', monospace">
-        SCALE 1:1 · UNITS MM · TOLERANCE ±0.10 UNLESS NOTED
+      <text x="52" y="352" fill={faint} fontSize="13" fontFamily="'IBM Plex Mono', monospace">
+        CARRIAGE + LEAD SCREW — SIDE ELEVATION · LM-01
       </text>
     </svg>
   );
@@ -78,6 +84,7 @@ function CarriagePlateDrawing() {
 
 export function HomePage() {
   const [releaseAvailable, setReleaseAvailable] = useState(false);
+  const [study, setStudy] = useState(55);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +106,8 @@ export function HomePage() {
   ) : (
     <Link className="btn btn-primary" to="/early-access">Request early access</Link>
   );
+
+  const band = study < 34 ? 0 : study < 78 ? 1 : 2;
 
   return (
     <>
@@ -136,28 +145,57 @@ export function HomePage() {
           <div className="fe-example">
             <figure style={{ margin: 0 }}>
               <div className="fe-drawing">
-                <CarriagePlateDrawing />
+                <div className="fe-plate-stage">
+                  <div className="fe-plate-layer" style={{ opacity: 1 - study / 100 }}>
+                    <PlateLineDrawing />
+                  </div>
+                  <div className="fe-plate-layer is-solid" style={{ opacity: study / 100 }} aria-hidden="true">
+                    <PlateSolidDrawing />
+                  </div>
+                </div>
               </div>
               <figcaption className="fe-caption">
-                Workshop drawing created for this demonstration — not a screenshot of SZM Forge.
-                The plotter above is an illustration of kinematics, labelled as such.
+                Workshop study created for this demonstration — the same plate as line drawing and as
+                solid. An illustration, not a screenshot of SZM Forge.
               </figcaption>
             </figure>
 
-            <ol className="fe-steps">
-              <li>
-                <h3>Open the drawing</h3>
-                <p>Start from the guide edge: 5.00&nbsp;mm that the carriage must travel, exactly as the pen did.</p>
-              </li>
-              <li>
-                <h3>Set the guide</h3>
-                <p>In SZM&nbsp;Forge, place the dimension guide before you model the plate — the measurement comes first, not after.</p>
-              </li>
-              <li>
-                <h3>Model, assemble, test the movement</h3>
-                <p>Model the plate, assemble it on the beam and run the carriage through its travel. Local files only — your designs never leave this workstation.</p>
-              </li>
-            </ol>
+            <div>
+              <div className="fe-study">
+                <label className="sr-only" htmlFor="fe-study-range">
+                  Sketch to solid to fit transition
+                </label>
+                <input
+                  id="fe-study-range"
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={study}
+                  onChange={(e) => setStudy(parseInt(e.target.value, 10))}
+                />
+                <div className="fe-study-labels" aria-hidden="true">
+                  <span data-on={band === 0}>Sketch</span>
+                  <span data-on={band === 1}>Solid</span>
+                  <span data-on={band === 2}>Fit</span>
+                </div>
+              </div>
+
+              <ol className="fe-steps">
+                <li className={band === 0 ? 'is-now' : undefined}>
+                  <h3>Sketch the profile</h3>
+                  <p>Trace the plate outline and the slot from the drawing — the guide edge is the 5.00&nbsp;mm the carriage must travel.</p>
+                </li>
+                <li className={band === 1 ? 'is-now' : undefined}>
+                  <h3>Model the solid</h3>
+                  <p>Cut the slot, counterbore the holes, and place the dimension guide before you model — the measurement comes first, not after.</p>
+                </li>
+                <li className={band === 2 ? 'is-now' : undefined}>
+                  <h3>Fit it to the carriage</h3>
+                  <p>Assemble the plate on the LM-01 beam and run the carriage through its travel. Local files only — your designs never leave this workstation.</p>
+                </li>
+              </ol>
+            </div>
           </div>
 
           <div className="fe-cta-row">
@@ -166,13 +204,22 @@ export function HomePage() {
           </div>
 
           {!releaseAvailable ? (
-            <section className="section card early-card" aria-labelledby="early-title">
-              <h2 id="early-title" style={{ fontSize: '1.5rem' }}>Be first to know</h2>
-              <p>
-                When an approved build is published, early-access members hear about it first. No
-                release dates promised — just a message when there is something real to download.
-              </p>
-              <EarlyAccessForm />
+            <section className="fe-release" aria-labelledby="release-h">
+              <div className="fe-release-copy">
+                <p className="k">Release updates</p>
+                <h2 id="release-h">Get the first build.</h2>
+                <p>We&rsquo;ll email you when a build is ready.</p>
+                <div className="fe-release-form">
+                  <EarlyAccessForm />
+                </div>
+              </div>
+              <figure className="fe-release-paper" style={{ margin: 0 }}>
+                <ScrewDrawing />
+                <figcaption className="fe-caption">
+                  Workshop drawing created for this demonstration — carriage and lead screw with the
+                  final 5.00&nbsp;mm dimension.
+                </figcaption>
+              </figure>
             </section>
           ) : null}
         </section>

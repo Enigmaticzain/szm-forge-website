@@ -96,6 +96,9 @@ export function Layout({ children }: { children: ReactNode }) {
       </main>
 
       <footer className="site-footer">
+        <div className="container">
+          <p className="footer-word" aria-hidden="true">SZM Forge</p>
+        </div>
         <div className="container footer-grid">
           <div>
             <p className="footer-brand">{PRODUCT.name}</p>
