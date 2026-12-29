@@ -55,7 +55,7 @@ export function ChapterCreation({ releaseAvailable }: { releaseAvailable: boolea
             <div className="jx-actions">
               {releaseAvailable ? (
                 <Link to="/download" className="jx-btn jx-btn-amber" tabIndex={brand > 0.5 ? 0 : -1}>
-                  Download SZM Forge
+                  Download ZERO
                 </Link>
               ) : (
                 <Link to="/early-access" className="jx-btn jx-btn-amber" tabIndex={brand > 0.5 ? 0 : -1}>

@@ -55,7 +55,7 @@ export function FeaturesPage() {
             </p>
             <div className="cx-actions">
               <Link to="/download" className="cx-btn cx-btn-amber">
-                Download free
+                Get ZERO
               </Link>
               <Link to="/releases" className="cx-btn cx-btn-line">
                 Release history

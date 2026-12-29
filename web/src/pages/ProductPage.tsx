@@ -20,11 +20,11 @@ export function ProductPage() {
             </h1>
             <p className="cx-lede">
               SZM Forge brings design, assembly, simulation and intelligent assistance into one local workspace. It is an
-              active engineering prototype — free during the public preview.
+              active engineering prototype that runs on ZERO, free during the public preview.
             </p>
             <div className="cx-actions">
               <Link to="/download" className="cx-btn cx-btn-amber">
-                Download free
+                Get ZERO
               </Link>
               <Link to="/features" className="cx-btn cx-btn-line">
                 See every feature

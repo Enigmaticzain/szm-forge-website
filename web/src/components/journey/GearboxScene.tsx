@@ -160,7 +160,9 @@ export function GearboxScene({ progress, label }: { progress: number; label: str
 
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 
-    const key = new THREE.DirectionalLight(0xfff1dc, 2.4);
+    scene.environmentIntensity = 0.85;
+
+    const key = new THREE.DirectionalLight(0xfff4e6, 2.1);
     key.position.set(4, 6, 5);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -171,32 +173,62 @@ export function GearboxScene({ progress, label }: { progress: number; label: str
     key.shadow.bias = -0.0004;
     key.shadow.radius = 6;
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xe8930c, 1.4);
-    rim.position.set(-6, 2, -4);
+    const rim = new THREE.DirectionalLight(0xf0a23a, 2.6);
+    rim.position.set(-6, 3, -4);
     scene.add(rim);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.08));
+    const edge = new THREE.SpotLight(0xffe2b8, 18, 30, Math.PI / 7, 0.6, 1.4);
+    edge.position.set(-3, 7, 6);
+    scene.add(edge);
+    const fill = new THREE.DirectionalLight(0x9fb4d6, 0.35);
+    fill.position.set(5, -2, 3);
+    scene.add(fill);
 
     const section = new THREE.Plane(new THREE.Vector3(0, -1, 0), 10);
 
-    const steel = new THREE.MeshPhysicalMaterial({ color: 0xb9bdc2, metalness: 1, roughness: 0.28, clearcoat: 0.2, clearcoatRoughness: 0.4 });
-    const darkSteel = new THREE.MeshPhysicalMaterial({ color: 0x55595f, metalness: 1, roughness: 0.38 });
-    const titanium = new THREE.MeshPhysicalMaterial({ color: 0x8b8f96, metalness: 1, roughness: 0.22, clearcoat: 0.3 });
-    const bronze = new THREE.MeshPhysicalMaterial({ color: 0xc08a4a, metalness: 1, roughness: 0.3 });
+    // Palette: black-anodised housing and cover, polished steel gears,
+    // champagne titanium pins, bronze bearings, amber machined accents.
+    const steel = new THREE.MeshPhysicalMaterial({ color: 0xd9dbde, metalness: 1, roughness: 0.16, clearcoat: 0.6, clearcoatRoughness: 0.12 });
+    const darkSteel = new THREE.MeshPhysicalMaterial({ color: 0x15161a, metalness: 0.9, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+    const titanium = new THREE.MeshPhysicalMaterial({ color: 0xcdb892, metalness: 1, roughness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.15 });
+    const bronze = new THREE.MeshPhysicalMaterial({ color: 0xc58a46, metalness: 1, roughness: 0.24, clearcoat: 0.4 });
     const housingMat = new THREE.MeshPhysicalMaterial({
-      color: 0x2a2c30,
-      metalness: 0.85,
-      roughness: 0.48,
+      color: 0x1a1b1f,
+      metalness: 0.75,
+      roughness: 0.42,
+      clearcoat: 1,
+      clearcoatRoughness: 0.28,
+      sheen: 0.4,
+      sheenColor: new THREE.Color(0x4a3a24),
+      sheenRoughness: 0.6,
       clippingPlanes: [section],
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
     });
     const coverMat = new THREE.MeshPhysicalMaterial({
-      color: 0xc9ccd0,
-      metalness: 1,
-      roughness: 0.32,
+      color: 0x6b6e75,
+      metalness: 0.7,
+      roughness: 0.34,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
       clippingPlanes: [section],
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
     });
-    const amber = new THREE.MeshStandardMaterial({ color: 0xe8930c, metalness: 0.2, roughness: 0.5, emissive: 0x3a2203 });
+    // Interior faces revealed by the section plane read as a machined cut.
+    const cutMat = new THREE.MeshStandardMaterial({
+      color: 0xb8722a,
+      metalness: 0.4,
+      roughness: 0.55,
+      emissive: 0x5a2f08,
+      emissiveIntensity: 0.5,
+      clippingPlanes: [section],
+      side: THREE.BackSide,
+    });
+    const withCut = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(geo, mat));
+      g.add(new THREE.Mesh(geo, cutMat));
+      return g;
+    };
+    const amber = new THREE.MeshPhysicalMaterial({ color: 0xe8930c, metalness: 0.6, roughness: 0.28, clearcoat: 1, emissive: 0x6a3a05, emissiveIntensity: 0.6 });
 
     const assembly = new THREE.Group();
     scene.add(assembly);
@@ -272,12 +304,12 @@ export function GearboxScene({ progress, label }: { progress: number; label: str
     const bearingPart = add(bearing, [0, 0, -0.52], [0, 0, -6.4], 0.2, 0.42);
 
     // Housing — closes around the mechanism
-    const housing = new THREE.Mesh(housingProfile(), housingMat);
+    const housing = withCut(housingProfile(), housingMat);
     add(housing, [0, 0, 0], [0, 0, -9], 0.3, 0.5);
 
     // Front cover + bolt circle
     const cover = new THREE.Group();
-    cover.add(new THREE.Mesh(annulus(R_RING + 0.8, 0.22, 0.1), coverMat));
+    cover.add(withCut(annulus(R_RING + 0.8, 0.22, 0.1), coverMat));
     const boltGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.12, 6);
     const bolts: THREE.Mesh[] = [];
     for (let i = 0; i < 12; i++) {

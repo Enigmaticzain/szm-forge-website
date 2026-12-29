@@ -109,17 +109,17 @@ export function ZeroPage() {
         <section className="pg-section" aria-labelledby="zero-dl">
           <SectionHead id="zero-dl" mark="Download" no="02" title="ZERO downloads open when a build is verified.">
             There is no ZERO image to download yet, and we will not post a placeholder link. When the first
-            build passes verification it will appear here with checksums and install notes. Until then, SZM
-            Forge runs as a desktop application on Windows, macOS and Linux.
+            build passes verification it will appear here with checksums and install notes. SZM Forge is
+            not distributed separately — ZERO installs it and keeps it on the latest verified build.
           </SectionHead>
           <div className="pg-band">
             <div className="cx-actions">
               <button type="button" className="cx-btn cx-btn-line" disabled aria-describedby="zero-dl-note">
                 ZERO image — not yet available
               </button>
-              <Link to="/download" className="cx-btn cx-btn-amber">
-                Download SZM Forge
-              </Link>
+              <a href="#zero-access" className="cx-btn cx-btn-amber">
+                Get notified
+              </a>
             </div>
             <p id="zero-dl-note" className="pg-mono">No release date announced</p>
           </div>

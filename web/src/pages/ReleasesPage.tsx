@@ -56,7 +56,7 @@ export function ReleasesPage() {
                 No public build has been published yet. The first approved release will appear here with its notes and
                 checksums.
               </p>
-              <Link to="/download" className="cx-btn cx-btn-line">
+              <Link to="/early-access" className="cx-btn cx-btn-line">
                 Join early access
               </Link>
             </div>

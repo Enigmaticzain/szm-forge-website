@@ -48,7 +48,7 @@ export function ChapterImagine({ releaseAvailable }: { releaseAvailable: boolean
           <div className="jx-actions">
             {releaseAvailable ? (
               <Link to="/download" className="jx-btn jx-btn-amber">
-                Download SZM Forge
+                Download ZERO
               </Link>
             ) : (
               <Link to="/early-access" className="jx-btn jx-btn-amber">
@@ -60,7 +60,7 @@ export function ChapterImagine({ releaseAvailable }: { releaseAvailable: boolean
             </Link>
           </div>
           <p className="jx-meta">
-            <Tag kind="experimental">Active prototype · Windows, macOS, Linux</Tag>
+            <Tag kind="experimental">Active prototype · Runs on ZERO</Tag>
           </p>
         </div>
 

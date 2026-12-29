@@ -1,8 +1,5 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { OS_LABELS } from '@szm-forge/shared';
 import { segment, useScrollProgress } from '../../hooks/useScrollProgress';
-import { detectPlatform } from '../../lib/platform';
 import { IMG, Mark, Tag } from './parts';
 
 const CAPABILITIES = [
@@ -86,41 +83,47 @@ export function ExploreApplications() {
   );
 }
 
+const ZERO_STEPS = [
+  { name: 'Download ZERO', note: 'One verified image' },
+  { name: 'Start your workstation', note: 'ZERO boots into the workspace' },
+  { name: 'SZM Forge is ready', note: 'Installed and kept up to date by ZERO' },
+] as const;
+
 export function ExploreDownload({ releaseAvailable }: { releaseAvailable: boolean }) {
-  const os = useMemo(() => (typeof navigator === 'undefined' ? 'windows' : detectPlatform().os), []);
   return (
     <section className="jx-sec jx-dl" aria-labelledby="dl-title">
       <div className="jx-dl-copy">
-        <p className="jx-kicker">Downloads</p>
+        <p className="jx-kicker">ZERO — An OS by SZM</p>
         <h2 id="dl-title" className="jx-display jx-display-md">
-          Runs where you work.
+          Runs on ZERO.
         </h2>
         <p className="jx-lede">
-          A native desktop application for Windows, macOS and Linux. Your designs never leave your workstation.
+          SZM Forge runs only on ZERO, the engineering operating system built alongside it. There is no separate
+          installer — download ZERO and it brings the latest verified SZM Forge with it.
         </p>
         <div className="jx-actions">
           {releaseAvailable ? (
             <Link to="/download" className="jx-btn jx-btn-amber">
-              Download for {OS_LABELS[os]}
+              Download ZERO
             </Link>
           ) : (
             <Link to="/early-access" className="jx-btn jx-btn-amber">
               Join early access
             </Link>
           )}
-          <Link to="/download" className="jx-btn jx-btn-line">
-            All platforms
+          <Link to="/zero" className="jx-btn jx-btn-line">
+            About ZERO
           </Link>
         </div>
       </div>
-      <ul className="jx-dl-os" aria-label="Supported platforms">
-        {(['windows', 'macos', 'linux'] as const).map((k) => (
-          <li key={k} data-here={k === os}>
-            <span>{OS_LABELS[k]}</span>
-            {k === os ? <small>Detected</small> : null}
+      <ol className="jx-dl-os" aria-label="How you get SZM Forge">
+        {ZERO_STEPS.map((s, i) => (
+          <li key={s.name} data-here={i === 0}>
+            <span>{s.name}</span>
+            <small>{s.note}</small>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
@@ -190,7 +193,7 @@ export function Closing({ releaseAvailable }: { releaseAvailable: boolean }) {
         </h2>
         <div className="jx-actions">
           <Link to={releaseAvailable ? '/download' : '/early-access'} className="jx-btn jx-btn-amber">
-            {releaseAvailable ? 'Download SZM Forge' : 'Request early access'}
+            {releaseAvailable ? 'Download ZERO' : 'Request early access'}
           </Link>
           <Link to="/signup" className="jx-btn jx-btn-line">
             Create an account

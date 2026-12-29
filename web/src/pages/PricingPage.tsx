@@ -54,10 +54,10 @@ export function PricingPage() {
                 Preview access
               </h2>
               <p className="pr-price">Free</p>
-              <p className="pg-body">Create an account to download builds and contact support.</p>
+              <p className="pg-body">Includes ZERO and SZM Forge. Create an account to contact support.</p>
               <div className="cx-actions" style={{ marginTop: '1.6rem' }}>
                 <Link to="/download" className="cx-btn cx-btn-amber">
-                  Download SZM Forge
+                  Get ZERO
                 </Link>
                 <Link to={user ? '/account' : '/signup'} className="cx-btn cx-btn-line">
                   {user ? 'Your account' : 'Create free account'}
