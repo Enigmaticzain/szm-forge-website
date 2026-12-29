@@ -10,7 +10,7 @@ const CAPABILITIES: { name: string; status: 'available' | 'experimental' | 'plan
   {
     name: 'Illustrative parameter playground',
     status: 'experimental',
-    detail: 'Teaching examples like the bolt-pitch calculation on the home page. Illustrative arithmetic only — no strength or fatigue predictions.',
+    detail: 'Teaching examples like the bolt-pitch calculation in the help guides. Illustrative arithmetic only — no strength or fatigue predictions.',
   },
   {
     name: 'Parametric part libraries',
