@@ -1,4 +1,6 @@
-# SZM Forge website + customer portal
+# SZM Forge public information website and customer portal
+
+**Canonical repository** — [Enigmaticzain/szm-forge-website](https://github.com/Enigmaticzain/szm-forge-website) on `main`. Start every website change from current `main` here. Read [the handoff](CONTINUATION.md) before working. The website describes the product. A website update alone does not publish a build or authorize a download.
 
 The international website and customer portal for [SZM Forge](https://github.com/Enigmaticzain/szm_forge).
 Planned production domain: `szmforge.com` (configurable via `SZM_PUBLIC_URL`).
